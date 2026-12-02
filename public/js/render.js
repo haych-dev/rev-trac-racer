@@ -384,11 +384,22 @@
     for (let i = 0; i < 520 * UI * UI; i++) c.fillRect(rng() * W, rng() * H, 2 + rng() * 3, 2 + rng() * 3);
   }
 
+  const RAIL_W = 6;
+  const RAIL = { edge: '#262a31', steel: '#c9ced6', post: '#5d636d' };
+
   function drawTrack(c, map, theme) {
     const path = trackPath(map), hw = map.halfWidth;
     c.lineJoin = 'round';
     c.lineCap = 'round';
-    c.lineWidth = hw * 2 + 28; c.strokeStyle = 'rgba(0,0,0,0.2)'; c.stroke(path);
+    // Steel rail just outside the kerb. It is SOLID: lib/race.js stops cars here
+    // (RAIL_KERB there = the 8px kerb here). Drawn full width under the kerb so
+    // only the band beyond it shows, and where a circuit crosses itself the
+    // crossing road paints over it.
+    c.lineWidth = hw * 2 + 16 + RAIL_W * 2 + 12; c.strokeStyle = 'rgba(0,0,0,0.2)'; c.stroke(path);
+    c.lineWidth = hw * 2 + 16 + RAIL_W * 2 + 3; c.strokeStyle = RAIL.edge; c.stroke(path);
+    c.lineWidth = hw * 2 + 16 + RAIL_W * 2; c.strokeStyle = RAIL.steel; c.stroke(path);
+    c.lineCap = 'butt'; c.setLineDash([4, 30]); c.strokeStyle = RAIL.post; c.stroke(path); c.setLineDash([]);
+    c.lineCap = 'round';
     c.lineWidth = hw * 2 + 16; c.strokeStyle = theme.kerbA; c.stroke(path);
     c.setLineDash([26, 26]); c.strokeStyle = theme.kerbB; c.stroke(path); c.setLineDash([]);
     c.lineWidth = hw * 2; c.strokeStyle = theme.track; c.stroke(path);
@@ -809,7 +820,7 @@
       ctx.beginPath(); ctx.arc(0, 0, 29 * sc, 0, TAU); ctx.stroke();
       ctx.setLineDash([]);
     }
-    const icon = (c.f & F.LOCKED) ? '🔒' : (c.f & F.SPIN) ? '💫' : (c.f & F.AUTO) ? '🤖' : (c.f & F.BUG) ? '🐛' : (c.f & F.INK) ? '🖋️' : '';
+    const icon = (c.f & F.LOCKED) ? '🔒' : (c.f & F.SPIN) ? '💫' : (c.f & F.AUTO) ? '🤖' : (c.f & F.INK) ? '🖋️' : '';
     if (icon) {
       ctx.font = `${Math.round(18 * UI)}px ${FONT}`;
       ctx.textAlign = 'center';
@@ -898,12 +909,10 @@
       if (ch.k === 'outage') drawOutage(view, ch.a);
       else if (ch.k === 'freeze') vignette('170,222,255', 0.5 * ch.a);
       else if (ch.k === 'turbo') vignette('255,150,40', 0.38 * ch.a);
-      else if (ch.k === 'regression') vignette('190,80,255', 0.42 * ch.a);
     }
     const me = view.me;
     if (me) {
       if ((me.f & F.ICY) && !(ch && ch.k === 'freeze')) vignette('170,222,255', 0.42);
-      if ((me.f & F.BUG) && !(ch && ch.k === 'regression')) vignette('190,80,255', 0.4);
     }
     if (view.ink && view.ink.a > 0) drawInk(view.ink);
   }
@@ -1013,6 +1022,7 @@
     c.setTransform(s, 0, 0, s, 0, (cv.height - H * s) / 2);
     const path = trackPath(map), hw = map.halfWidth;
     c.lineJoin = 'round'; c.lineCap = 'round';
+    c.lineWidth = hw * 2 + 26 + RAIL_W * 4; c.strokeStyle = RAIL.steel; c.stroke(path);
     c.lineWidth = hw * 2 + 26; c.strokeStyle = theme.kerbA; c.stroke(path);
     c.setLineDash([44, 44]); c.strokeStyle = theme.kerbB; c.stroke(path); c.setLineDash([]);
     c.lineWidth = hw * 2; c.strokeStyle = theme.track; c.stroke(path);

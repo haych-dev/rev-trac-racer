@@ -754,7 +754,7 @@
         if (e.it === 'shield' || e.it === 'giant' || e.it === 'auto') R.fx.ring(p.x, p.y, it.color);
         addFeed(line, isMe(e.i) || hitMe);
         if (hitMe && !isMe(e.i)) {
-          const msg = { freeze: 'You are on ice!', bug: 'Your steering is inverted!', ink: 'Ink on your screen!', swap: 'You got retrofitted!' }[e.it];
+          const msg = { freeze: 'You are on ice!', ink: 'Ink on your screen!', swap: 'You got retrofitted!' }[e.it];
           if (msg) setCenter(`<div class="mid bad">${it.icon}</div><div class="sub">${msg}</div>`, 1400);
         }
         break;
@@ -774,6 +774,13 @@
         R.fx.ring(p.x, p.y, '#7ab5ff');
         A.sfx('lock', loud(e.i));
         if (e.by < 0) addFeed(`🔍 <b>${nm(e.i)}</b> is being audited`, isMe(e.i));
+        break;
+      }
+      case 'rail': {
+        R.fx.sparks(e.x, e.y, 6, '#e6e9ee');
+        const mine = isMe(e.i);
+        A.sfx('bump', mine ? Math.min(1, e.f / 300) : 0.15);
+        if (mine) R.fx.shake(Math.min(8, e.f / 50));
         break;
       }
       case 'bump': {
@@ -977,7 +984,6 @@
     else if (me.f & F.OUT) status = '👀 You are out — spectating';
     else if (me.f & F.FINISHED) status = '🏁 Finished — waiting for the others';
     else if (me.f & F.WRONG) status = '↩️ WRONG WAY';
-    else if (me.f & F.BUG) status = '🐛 Steering inverted!';
     else if (me.f & F.LOCKED) status = '🔒 Locked!';
     else if (me.f & F.OFF) status = 'Off track — press R to reset';
     $('hud-status').textContent = status;

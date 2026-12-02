@@ -7,7 +7,7 @@
   'use strict';
 
   const ITEMS = {
-    boost:   { name: 'Chevron Boost',       icon: '❯❯❯', color: '#ef4d57', desc: 'Warp speed for two seconds — even across the grass.' },
+    boost:   { name: 'Chevron Boost',       icon: '❯❯❯', color: '#ef4d57', desc: 'Warp speed for two seconds.' },
     cab:     { name: 'CAB Meeting',         icon: '📋',  color: '#c07c00', desc: 'Drop it behind you. Whoever hits it is stuck in review.' },
     lock:    { name: 'Transport Lock',      icon: '🔒',  color: '#2d6fd6', desc: 'Locks the car ahead in place.' },
     shield:  { name: 'Emergency Change',    icon: '⚡',  color: '#d4a400', desc: 'Six seconds of total immunity. Skip the red tape.' },
@@ -15,7 +15,6 @@
     missile: { name: 'Rollback Rocket',     icon: '🚀',  color: '#e8590c', desc: 'Homing rocket that hunts the car ahead.' },
     swap:    { name: 'Retrofit',            icon: '🔄',  color: '#0c8599', desc: 'Swap places with the car ahead.' },
     freeze:  { name: 'Change Freeze',       icon: '🧊',  color: '#1c7ed6', desc: 'Everyone else drives on ice.' },
-    bug:     { name: 'Regression Bug',      icon: '🐛',  color: '#5f8f00', desc: "Inverts everyone else's steering." },
     ink:     { name: 'Undocumented Change', icon: '🖋️', color: '#343a40', desc: 'Splatters ink across rival screens.' },
     giant:   { name: 'Mass Transport',      icon: '🚛',  color: '#7048e8', desc: 'Grow huge and flatten anything you touch.' },
     auto:    { name: 'Automation',          icon: '🤖',  color: '#1e396b', desc: 'Four seconds of flawless autopilot at full boost.' },
@@ -28,14 +27,13 @@
     cabstorm:   { title: 'CAB IN SESSION',    sub: 'Meetings everywhere!',             icon: '📋' },
     outage:     { title: 'PROD OUTAGE',       sub: 'Who turned off the lights?',       icon: '🔦' },
     itemrain:   { title: 'GO-LIVE BONUS',     sub: 'Powerups for everyone!',           icon: '🎁' },
-    regression: { title: 'REGRESSION',        sub: 'Steering is inverted!',            icon: '🐛' },
     emergency:  { title: 'EMERGENCY RELEASE', sub: 'Everybody boost!',                 icon: '🚨' },
     audit:      { title: 'SURPRISE AUDIT',    sub: 'First place is under review!',     icon: '🔍' },
   };
 
   // Per-player status bits sent in every snapshot.
   const FLAGS = {
-    BOOST: 1, SPIN: 2, LOCKED: 4, SHIELD: 8, GIANT: 16, AUTO: 32, ICY: 64, BUG: 128,
+    BOOST: 1, SPIN: 2, LOCKED: 4, SHIELD: 8, GIANT: 16, AUTO: 32, ICY: 64, /* 128 was BUG (removed) */
     INK: 256, DRIFT: 512, FINISHED: 1024, OUT: 2048, WRONG: 4096, OFF: 8192, SLIP: 16384, OIL: 32768,
   };
 

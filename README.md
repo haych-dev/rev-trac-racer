@@ -62,7 +62,9 @@ Things worth knowing:
   orange; release to fire it.
 - **Slipstream.** Tuck in close behind another car for extra top speed.
 - **Red chevrons are boost pads.** Oil makes you slide. Black ice is black ice.
-- **Grass is slow** — unless you are mid Chevron Boost, which can cut corners.
+- **Steel rails line every track.** You can ride the kerb, but hit a rail and
+  you bounce back onto the track and lose speed — a lot more if you hit it
+  square-on. After any spin-out the car lands facing down the track.
 - **The points leader starts at the back** of the next grid.
 
 ## Powerups
@@ -79,7 +81,6 @@ Grab a **?** box. Drivers further back roll better items.
 | 🚀 | Rollback Rocket | Homing rocket that hunts the car ahead |
 | 🔄 | Retrofit | Swap places with the car ahead |
 | 🧊 | Change Freeze | Everyone else drives on ice |
-| 🐛 | Regression Bug | Inverts everyone else's steering |
 | 🖋️ | Undocumented Change | Splatters ink across rival screens |
 | 🚛 | Mass Transport | Grow huge and flatten anything you touch |
 | 🤖 | Automation | Four seconds of flawless autopilot at full boost |
@@ -89,7 +90,7 @@ Grab a **?** box. Drivers further back roll better items.
 With chaos on (the default), something goes wrong every 15–25 seconds:
 **Change Freeze** (the whole track ices over), **Prod Outage** (lights out —
 headlights only), **CAB in Session** (meetings rain onto the track),
-**Regression** (everyone's steering inverts), **Hypercare** (everything is
+**Hypercare** (everything is
 faster), **Emergency Release**, **Go-Live Bonus**, and the **Surprise Audit**
 that stops whoever is leading.
 

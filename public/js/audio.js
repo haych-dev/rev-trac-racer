@@ -101,7 +101,6 @@
     boom: (s) => { noise(0.7, { freq: 1800, to: 80, vol: 0.36, scale: s }); tone(120, 0.5, { type: 'sine', to: 35, vol: 0.28, scale: s }); },
     swap: (s) => { tone(300, 0.25, { type: 'sine', to: 1200, vol: 0.11, scale: s }); tone(1200, 0.25, { type: 'sine', to: 300, vol: 0.11, delay: 0.12, scale: s }); },
     freeze: (s) => { tone(1800, 0.5, { type: 'sine', to: 600, vol: 0.08, scale: s }); tone(2400, 0.4, { type: 'triangle', to: 900, vol: 0.05, delay: 0.05, scale: s }); noise(0.5, { freq: 6000, vol: 0.05, ftype: 'highpass', scale: s }); },
-    bug: (s) => seq([330, 311, 294, 220], 0.09, { vol: 0.09, dur: 0.12, scale: s }),
     ink: (s) => { noise(0.3, { freq: 400, to: 150, vol: 0.22, scale: s }); tone(180, 0.25, { type: 'sine', to: 70, vol: 0.14, scale: s }); },
     giant: (s) => { tone(80, 0.6, { type: 'sawtooth', to: 160, vol: 0.13, scale: s }); tone(60, 0.6, { to: 120, vol: 0.07, scale: s }); },
     auto: (s) => seq([523, 659, 784, 1047], 0.07, { type: 'triangle', vol: 0.1, dur: 0.1, scale: s }),
