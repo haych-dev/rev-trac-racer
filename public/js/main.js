@@ -3,7 +3,7 @@
   'use strict';
   const RT = window.RT;
   const A = RT.Audio;
-  // Two renderers: the 2D one (js/render.js) and a 3D prototype
+  // Two renderers: the 2D one (js/render.js) and a 3D one
   // (js/render3d.js, three.js), switched with V in a race and remembered.
   // The 3D one is only downloaded the first time someone asks for it. R sends
   // every call to whichever is active, so the rest of this file is unchanged.
