@@ -21,7 +21,11 @@ html, body {
 }
 [hidden] { display: none !important; }
 
-.screen { display: none; position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; }
+.screen {
+  display: none; position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto;
+  /* keep clear of a phone's notch and rounded corners (0 everywhere else) */
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
 .screen.active { display: flex; align-items: flex-start; justify-content: center; }
 
 .panel {
@@ -460,6 +464,71 @@ kbd {
 }
 #btn-exit-race { color: var(--color-accent-text); min-width: 92px; }
 #btn-exit-race:hover { background: var(--color-accent-soft); }
+
+/* ---- phones and tablets ---------------------------------------------------
+   html.touch is set by main.js on touch-first devices. The race gets
+   on-screen controls and fills the screen; on a short screen (a phone held
+   sideways) the top bar slims down so the track keeps the height. */
+#touch, #rotate-hint { display: none; }
+html.touch #screen-game {
+  background: #0b1020; touch-action: none; overscroll-behavior: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  padding-top: 0;
+}
+html.touch #touch { display: block; position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+#touch > * { position: absolute; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }
+#t-steer { left: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 188px; height: 88px; display: flex; gap: 10px; }
+#t-steer span, .t-btn {
+  display: grid; place-items: center; color: #fff; font: inherit; font-weight: 800;
+  background: rgba(11, 16, 32, .38); border: 2px solid rgba(255, 255, 255, .7);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+}
+#t-steer span { flex: 1; border-radius: 20px; font-size: 30px; }
+.t-btn { width: 70px; height: 70px; border-radius: 50%; font-size: 13px; letter-spacing: .3px; cursor: pointer; }
+.t-btn.t-small { width: 46px; height: 46px; font-size: 20px; }
+#t-steer span.on, .t-btn.on { background: rgba(255, 214, 10, .6); border-color: #fff; }
+#t-drift { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 96px; height: 96px; font-size: 16px; }
+#t-brake { right: 122px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+#t-item { right: 27px; bottom: calc(122px + env(safe-area-inset-bottom, 0px)); font-size: 28px; }
+#t-item.has { background: rgba(255, 214, 10, .75); border-color: #fff; animation: pulse .7s ease-in-out infinite alternate; }
+#t-horn { right: 122px; bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
+#t-reset { left: 14px; bottom: calc(114px + env(safe-area-inset-bottom, 0px)); }
+html.touch #hud-status { bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
+html.touch #hud-item-pill { cursor: pointer; }
+
+@media (max-height: 540px) {
+  #hud-top { height: 40px; padding: 4px 8px; gap: 6px; }
+  #hud-top .pills { gap: 6px; }
+  .pill { display: flex; align-items: baseline; gap: 6px; padding: 3px 10px; min-width: 0; border-radius: 9px; }
+  .pill small { font-size: 8.5px; letter-spacing: .8px; }
+  .pill b, .pill.pos b { font-size: 15px; line-height: 1.2; }
+  .pill.item { min-width: 0; }
+  #btn-exit-race, #btn-sound { min-height: 32px; height: 32px; min-width: 0; padding: 0 12px; }
+  #game-main { padding: 0; }
+  #stage-inner { border-radius: 0; box-shadow: none; }
+  #hud-center .big { font-size: 84px; }
+  #hud-center .mid { font-size: 34px; }
+  #hud-center .sub { font-size: 15px; }
+  #hud-banner { top: 8px; }
+  #hud-banner .chaos { padding: 4px 16px; }
+  #hud-banner .chaos .t { font-size: 17px; letter-spacing: 1px; }
+  #hud-banner .chaos .s { font-size: 12px; }
+  #hud-status { font-size: 14px; }
+}
+@media (max-width: 700px) {
+  #hud-top .pills { gap: 4px; }
+  .pill { padding-inline: 7px; }
+  .pill.item small { display: none; }
+}
+@media (orientation: portrait) {
+  html.touch #screen-game.active #rotate-hint {
+    display: flex; position: absolute; inset: 0; z-index: 20; flex-direction: column; align-items: center;
+    justify-content: center; gap: 8px; padding: 24px; text-align: center;
+    background: #1e396b; color: #fff; font-size: 16px;
+  }
+  #rotate-hint b { font-size: 22px; }
+  .rotate-hint__icon { font-size: 64px; line-height: 1; }
+}
 
 /* =========================================================================
    RESULTS

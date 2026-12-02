@@ -1212,7 +1212,9 @@ export function create(host) {
   function resize() {
     const r = host.getBoundingClientRect();
     const w = Math.max(320, Math.floor(r.width)), h = Math.max(240, Math.floor(r.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // phones have very dense screens and little graphics memory
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     overlay.width = Math.round(w * dpr); overlay.height = Math.round(h * dpr);

@@ -95,6 +95,7 @@
   function showScreen(name) {
     screen = name;
     Object.entries(screens).forEach(([k, el]) => el.classList.toggle('active', k === name));
+    keepAwake(name === 'game');
     if (name === 'game') {
       R.resize();
       // a focused button would otherwise swallow Space/Enter during the race
@@ -959,6 +960,8 @@
 
     // engine + tyre noise follow my car
     const driving = !!me && racing && !(me.f & (F.OUT | F.FINISHED));
+    // touch: the gas is held for you unless you brake
+    if (touchMode && inRace()) setInput('u', driving && !input.d);
     A.engine(me ? me.v : 0, driving, me && (me.d >= 1 || (me.f & F.SPIN)) ? 1 : 0, input.u ? 1 : input.d ? -1 : 0);
 
     if (now < race.hudAt) return;
@@ -972,11 +975,13 @@
       $('hud-item').textContent = it ? `${it.icon} ${it.name}` : '–';
       $('hud-item').style.color = it ? it.color : '';
       $('hud-item-pill').classList.toggle('has', !!it);
+      $('t-item').classList.toggle('has', !!it);
     } else {
       $('hud-lap').textContent = elim ? '–' : String(info.laps);
       $('hud-pos').textContent = '–';
       $('hud-item').textContent = '–';
       $('hud-item-pill').classList.remove('has');
+      $('t-item').classList.remove('has');
     }
 
     // leaderboard (rebuilt only when something visible changes)
@@ -1007,7 +1012,7 @@
     else if (me.f & F.FINISHED) status = '🏁 Finished — waiting for the others';
     else if (me.f & F.WRONG) status = '↩️ WRONG WAY';
     else if (me.f & F.LOCKED) status = '🔒 Locked!';
-    else if (me.f & F.OFF) status = 'Off track — press R to reset';
+    else if (me.f & F.OFF) status = touchMode ? 'Off track — tap ↺ to reset' : 'Off track — press R to reset';
     $('hud-status').textContent = status;
 
     const canExit = !!me && !(me.f & (F.OUT | F.FINISHED));
@@ -1080,6 +1085,64 @@
     ShiftLeft: 'dr', ShiftRight: 'dr', KeyX: 'dr',
   };
   const inRace = () => screen === 'game' && race && race.meIdx >= 0;
+
+  // ---- touch controls ---------------------------------------------------------
+  // Phones and tablets get on-screen controls that drive the same `input`
+  // switches as the keyboard. The car accelerates by itself there (the main
+  // loop holds the gas unless Brake is down), which leaves the right thumb
+  // free for Drift, Brake and the powerup. ?touch=1 forces it on for testing.
+  const touchMode = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || /[?&]touch=1\b/.test(location.search);
+  function setInput(key, on) {
+    if (input[key] === on) return;
+    input[key] = on;
+    socket.emit('input', input);
+  }
+  if (touchMode) {
+    document.documentElement.classList.add('touch');
+    const grab = (el, e) => { e.preventDefault(); A.unlock(); try { el.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } };
+    // hold buttons
+    for (const [id, key] of [['t-drift', 'dr'], ['t-brake', 'd']]) {
+      const el = $(id);
+      const set = (on) => { el.classList.toggle('on', on); if (inRace() || !on) setInput(key, on); };
+      el.addEventListener('pointerdown', (e) => { grab(el, e); set(true); });
+      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => set(false));
+    }
+    // steering pad: one surface, so a thumb can slide from left to right
+    const pad = $('t-steer');
+    const steer = (dir) => {
+      pad.children[0].classList.toggle('on', dir < 0);
+      pad.children[1].classList.toggle('on', dir > 0);
+      if (!inRace() && dir) return;
+      setInput('l', dir < 0); setInput('r', dir > 0);
+    };
+    const side = (e) => { const r = pad.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
+    let steering = false;
+    pad.addEventListener('pointerdown', (e) => { grab(pad, e); steering = true; steer(side(e)); });
+    pad.addEventListener('pointermove', (e) => { if (steering) steer(side(e)); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(ev, () => { steering = false; steer(0); });
+    // tap buttons
+    const tap = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); A.unlock(); if (inRace()) fn(); });
+    tap('t-item', () => socket.emit('useItem'));
+    tap('t-horn', () => socket.emit('honk'));
+    tap('t-reset', () => socket.emit('resetCar'));
+    tap('hud-item-pill', () => socket.emit('useItem'));
+    $('hud-item-pill').querySelector('small').textContent = 'POWERUP · TAP';
+    // no page scroll, pinch zoom or edge-swipe "back" while racing
+    const stage = $('stage');
+    stage.addEventListener('touchstart', (e) => { if (screen === 'game') e.preventDefault(); }, { passive: false });
+    document.addEventListener('gesturestart', (e) => { if (screen === 'game') e.preventDefault(); });
+  }
+  // A phone reports stale sizes for a moment after it is turned, so measure
+  // again a few times; and keep the screen awake during a race.
+  window.addEventListener('orientationchange', () => { for (const ms of [0, 100, 300, 600, 1000, 2000]) setTimeout(() => R.resize(), ms); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => R.resize());
+  function keepAwake(on) {
+    if (!navigator.wakeLock) return;
+    let wakeLock = keepAwake.lock || null;
+    if (on && !wakeLock) navigator.wakeLock.request('screen').then((w) => { keepAwake.lock = w; w.addEventListener('release', () => { if (keepAwake.lock === w) keepAwake.lock = null; }); }).catch(() => { /* not allowed right now */ });
+    if (!on && wakeLock) { wakeLock.release().catch(() => {}); keepAwake.lock = null; }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && screen === 'game') keepAwake(true); });
 
   function exitRace() {
     if (screen !== 'game') return;

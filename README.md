@@ -184,6 +184,11 @@ sockets per IP, 200 rooms, 16 KB per socket message and 4 KB per JSON body.
 | Merge Conflict | the void | ●●●●● A figure-8 with a live crossing |
 | End-to-End | parkland | ●●●●○ The long one: about four times a classic lap (~45 s) |
 
+**Phones and tablets:** touch devices get on-screen controls (steering pad,
+Drift, Brake, powerup, horn, reset) and the car accelerates by itself. Racing
+is landscape only; "Add to Home Screen" opens the game without browser bars.
+Add `?touch=1` to try the touch layout on a desktop.
+
 **3D view:** races are drawn in 3D by default, with three.js and a chase
 camera behind your car; press `V` in a race to switch to the flat 2D view (and
 back). Both draw the same race from the same data, so nothing about the

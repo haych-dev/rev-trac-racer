@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e396b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Racer" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
   <title>Rev-Trac Racer</title>
   <meta name="description" content="Rev-Trac Racer: a top-down multiplayer racing game for up to eight drivers. Race your changes to production." />
   <link rel="preload" href="fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -223,6 +230,15 @@
           <div id="hud-banner"></div>
           <div id="hud-center"></div>
           <div id="hud-status"></div>
+          <!-- on-screen controls, shown on touch devices only -->
+          <div id="touch">
+            <div id="t-steer" role="group" aria-label="Steer"><span class="t-l">&#9664;</span><span class="t-r">&#9654;</span></div>
+            <button id="t-reset" class="t-btn t-small" type="button" aria-label="Reset car">&#8634;</button>
+            <button id="t-horn" class="t-btn t-small" type="button" aria-label="Horn">&#128227;</button>
+            <button id="t-item" class="t-btn" type="button" aria-label="Use powerup">&#9889;</button>
+            <button id="t-brake" class="t-btn" type="button">Brake</button>
+            <button id="t-drift" class="t-btn" type="button">Drift</button>
+          </div>
         </div>
       </div>
       <aside id="side">
@@ -236,6 +252,7 @@
         </div>
       </aside>
     </div>
+    <div id="rotate-hint"><div class="rotate-hint__icon">&#10227;</div><b>Turn your phone sideways</b><span>Racing needs the wide view.</span></div>
   </div>
 
   <!-- RESULTS -->
