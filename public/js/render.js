@@ -1052,7 +1052,11 @@
       // follows quickly; together they read as swooping down onto your car
       const kz = 1 - Math.exp(-dt / 380);
       cam.z = Math.exp(Math.log(cam.z) + (Math.log(wantZ) - Math.log(cam.z)) * kz);
-      const kp = 1 - Math.exp(-dt / (Math.abs(cam.z - wantZ) / wantZ > 0.05 ? 160 : 70));
+      // The follow is softer while still zooming and firms up as the zoom
+      // settles. It must blend: a hard switch between the two rates made the
+      // camera lurch towards the car about 0.8 s after the start.
+      const zoomLeft = Math.min(1, Math.abs(Math.log(cam.z / wantZ)) / 0.15);
+      const kp = 1 - Math.exp(-dt / (70 + 90 * zoomLeft));
       cam.x += (wantX - cam.x) * kp;
       cam.y += (wantY - cam.y) * kp;
     }
@@ -1212,5 +1216,6 @@
     c.restore();
   }
 
-  RT.Render = { init, resize, frame, resetRace, drawCarBody, drawMapPreview, fx };
+  RT.Render = { init, resize, frame, resetRace, drawCarBody, drawMapPreview, fx,
+    camera: () => ({ x: cam.x, y: cam.y, z: cam.z, follow: cam.follow }) };
 })();

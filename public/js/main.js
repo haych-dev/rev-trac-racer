@@ -15,7 +15,6 @@
   // The race is drawn slightly in the past, between two snapshots, so motion
   // stays smooth when packets arrive unevenly. That delay is felt directly as
   // input lag, so it adapts: as small as this connection's jitter allows.
-  const INTERP_MIN_MS = 34, INTERP_MAX_MS = 130, INTERP_START_MS = 60;
 
   // ---- small utilities -----------------------------------------------------
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -609,11 +608,7 @@
       roster,
       meIdx: roster.findIndex((r) => r.id === myId),
       snaps: [],
-      offset: null,
-      interpMs: INTERP_START_MS, // current render delay (adaptive)
-      lastArrival: 0,
-      gapAvg: 17,                // smoothed ms between snapshots
-      gapDev: 4,                 // smoothed deviation of that gap (jitter)
+      clock: RTClock.create(),   // race time + adaptive render delay (js/clock.js)
       status: 'countdown',
       chaos: null,
       ink: null,
@@ -643,20 +638,7 @@
 
   socket.on('state', (snap) => {
     if (!race) return;
-    const now = performance.now();
-    const sample = snap.t - now;
-    if (race.offset === null || Math.abs(sample - race.offset) > 400) race.offset = sample;
-    else race.offset += (sample - race.offset) * 0.08;
-    // Measure how evenly snapshots arrive and size the render delay to match:
-    // one and a half gaps plus headroom for jitter. Eased, so time never jumps.
-    const gap = now - race.lastArrival;
-    race.lastArrival = now;
-    if (gap > 0 && gap < 500) {
-      race.gapAvg += (gap - race.gapAvg) * 0.05;
-      race.gapDev += (Math.abs(gap - race.gapAvg) - race.gapDev) * 0.05;
-      const want = clamp(race.gapAvg * 1.5 + race.gapDev * 3, INTERP_MIN_MS, INTERP_MAX_MS);
-      race.interpMs += (want - race.interpMs) * 0.02;
-    }
+    race.clock.onSnapshot(snap.t, performance.now());
     race.snaps.push(snap);
     if (race.snaps.length > 40) race.snaps.shift();
     race.status = snap.st;
@@ -880,7 +862,7 @@
   function getView(now) {
     const sn = race.snaps;
     if (!sn.length) return null;
-    const rt = now + race.offset - race.interpMs;
+    const rt = race.clock.renderTime(now);
     let j = sn.length - 1;
     while (j > 0 && sn[j].t > rt) j--;
     const s0 = sn[j], s1 = sn[Math.min(sn.length - 1, j + 1)];
