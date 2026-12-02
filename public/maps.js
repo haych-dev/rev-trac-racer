@@ -183,11 +183,20 @@
     return Math.abs(angNorm(heading(path, u + d) - heading(path, u - d)));
   }
 
+  // Item rows: the classic eight on the screen-sized tracks; long tracks get a
+  // row roughly every ITEM_ROW_GAP px so boxes stay as frequent per second.
+  const ITEM_ROW_GAP = 2300;
+  function itemRowFracs(path) {
+    if (path.total < 8 * ITEM_ROW_GAP) return ITEM_ROW_FRACS;
+    const n = Math.round(path.total / ITEM_ROW_GAP);
+    return Array.from({ length: n }, (_, i) => (i + 0.72) / n);
+  }
+
   function placeItemBoxes(path, hw) {
     const boxes = [];
     const lat = hw - 35;
     let id = 0;
-    for (const f of ITEM_ROW_FRACS) {
+    for (const f of itemRowFracs(path)) {
       const pt = pointAt(path, f);
       for (const off of [-lat, 0, lat]) {
         boxes.push({ id: id++, x: pt.x - pt.ty * off, y: pt.y + pt.tx * off });
@@ -202,14 +211,14 @@
     for (let k = 0; k < 240; k++) {
       const u = k / 240;
       if (Math.abs(uDiff(u, 0)) < 0.05) continue;
-      if (ITEM_ROW_FRACS.some((f) => Math.abs(uDiff(u, f)) * path.total < 120)) continue;
+      if (itemRowFracs(path).some((f) => Math.abs(uDiff(u, f)) * path.total < 120)) continue;
       cands.push({ u, b: bend(path, u, 150) });
     }
     cands.sort((a, b) => a.b - b.b);
     const out = [];
     for (const c of cands) {
       if (out.length >= count) break;
-      if (out.every((o) => Math.abs(uDiff(o.u, c.u)) > 0.13)) out.push(c);
+      if (out.every((o) => Math.abs(uDiff(o.u, c.u)) > (path.total < 8 * ITEM_ROW_GAP ? 0.13 : 0.5 / count))) out.push(c);
     }
     return out.map((c) => {
       const p = pointAt(path, c.u);
@@ -222,9 +231,9 @@
     for (let tries = 0; tries < 200 && out.length < count; tries++) {
       const u = 0.08 + rng() * 0.86;
       const lat = (rng() * 2 - 1) * (hw - 32);
-      if (ITEM_ROW_FRACS.some((f) => Math.abs(uDiff(u, f)) * path.total < 110)) continue;
+      if (itemRowFracs(path).some((f) => Math.abs(uDiff(u, f)) * path.total < 110)) continue;
       if (pads.some((p) => Math.abs(uDiff(u, p.u)) * path.total < 130)) continue;
-      if (out.some((o) => Math.abs(uDiff(u, o.u)) < 0.08)) continue;
+      if (out.some((o) => Math.abs(uDiff(u, o.u)) < (path.total < 8 * ITEM_ROW_GAP ? 0.08 : 0.4 / count))) continue;
       const pt = pointAt(path, u);
       out.push({ u, lat, x: pt.x - pt.ty * lat, y: pt.y + pt.tx * lat, r: 22 + rng() * 7 });
     }
@@ -241,11 +250,17 @@
     snow:       { ground: '#e9f2f9', ground2: '#dce8f2', track: '#566070', kerbA: '#2d6fd6', kerbB: '#ffffff', scenery: ['pine', 'pine', 'snowman', 'rock'] },
     datacenter: { ground: '#222933', ground2: '#1c222b', track: '#3a4252', kerbA: '#57cc3f', kerbB: '#141920', scenery: ['rack', 'rack', 'crate'], dark: true, grid: true },
     autumn:     { ground: '#8f7a3a', ground2: '#857034', track: '#403c3a', kerbA: '#b3541e', kerbB: '#f1e3c6', scenery: ['treeOrange', 'treeRed', 'bush', 'treeYellow'] },
+    parkland:   { ground: '#4a8a3d', ground2: '#438036', track: '#3b404a', kerbA: '#e0353d', kerbB: '#f4f5f7', scenery: ['tree', 'pine', 'bush', 'tree', 'rock', 'tyres'] },
     void:       { ground: '#1a1030', ground2: '#150c27', track: '#2c2542', kerbA: '#b14dff', kerbB: '#22d3ee', scenery: ['crystal', 'crystal', 'star'], dark: true },
   };
 
   // ---- track roster --------------------------------------------------------
-  // Coordinates, halfWidth and logo boxes below are in DESIGN units.
+  // Coordinates and logo boxes below are in DESIGN units; `scale` (default
+  // SCALE) blows the layout up into the world, so a long track is just a
+  // bigger scale on the same 1600x1000 grid. halfWidth is NOT scaled by it:
+  // the road is the same width on every track, only the layout grows. Each map
+  // carries its own world size; the camera follows the car, so a world can be
+  // far bigger than the screen.
   const defs = [
     {
       id: 0, name: 'Go-Live GP', theme: 'meadow', stars: 1, halfWidth: 90, pads: 3, oil: 2,
@@ -359,12 +374,37 @@
       crossing: { x: 800, y: 500 },
       pts: figure8Points(800, 500, 600, 300, 180, Math.PI * 0.3),
     },
+    {
+      // The long one: the same 1600x1000 grid blown up 4x, so a lap is about
+      // four screens of the classic tracks. Needs the follow camera.
+      id: 9, name: 'End-to-End', theme: 'parkland', stars: 4, halfWidth: 92, pads: 7, oil: 5,
+      scale: 4.0,
+      desc: 'The long one. Straights, sweepers, a hairpin finger and esses — a full release cycle per lap.',
+      logo: { x: 600, y: 460 }, logoW: 900,
+      pts: chaikin([
+        [520, 905], [1080, 905],                    // main straight
+        [1300, 890], [1440, 820], [1510, 690],      // sweeping left onto the back
+        [1490, 580], [1400, 535], [1270, 540],      // into the infield
+        [1180, 480], [1170, 380], [1230, 300],      // infield loop
+        [1340, 280], [1440, 250], [1460, 160],
+        [1300, 105], [1150, 110],                   // top straight
+        [1040, 170], [1010, 300], [1000, 470],      // down the finger
+        [960, 560], [880, 580], [810, 550],         // hairpin
+        [790, 460], [800, 300], [770, 180],         // back up
+        [680, 110], [520, 105], [380, 120],         // top left
+        [300, 190], [290, 300],
+        [370, 370], [380, 460], [290, 530],         // esses
+        [280, 640], [230, 790], [310, 890],         // down to the last corner
+      ], 3),
+    },
   ];
 
   // Design units -> world units. Everything downstream (physics, rendering,
   // furniture placement) only ever sees the scaled map.
   const MAPS = defs.map((d) => {
-    const pts = d.pts.map(([x, y]) => [x * SCALE, y * SCALE]);
+    const sc = d.scale || SCALE;
+    const world = { w: DESIGN.w * sc, h: DESIGN.h * sc };
+    const pts = d.pts.map(([x, y]) => [x * sc, y * sc]);
     const halfWidth = Math.round(d.halfWidth * WIDTH_SCALE);
     const path = buildPath(pts);
     const rng = mulberry32(1000 + d.id * 7919);
@@ -374,11 +414,13 @@
       const cy = d.pts.reduce((s, p) => s + p[1], 0) / d.pts.length;
       logo = { x: cx, y: cy, w: 440 };
     }
-    logo = { x: logo.x * SCALE, y: logo.y * SCALE, w: logo.w * SCALE };
-    const crossing = d.crossing ? { x: d.crossing.x * SCALE, y: d.crossing.y * SCALE } : undefined;
+    logo = { x: logo.x * sc, y: logo.y * sc, w: (d.logoW || logo.w * sc) };
+    const crossing = d.crossing ? { x: d.crossing.x * sc, y: d.crossing.y * sc } : undefined;
     const boostPads = placeBoostPads(path, d.pads || 0);
     return {
       ...d,
+      scale: sc,
+      world,
       pts,
       halfWidth,
       path,

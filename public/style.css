@@ -377,7 +377,7 @@ kbd {
 #hud-top .pills { flex: 1; display: flex; justify-content: center; gap: 10px; }
 #game-main { flex: 1; display: flex; min-height: 0; padding: 0 12px 12px; gap: 12px; }
 #stage { flex: 1; position: relative; min-width: 0; }
-/* sized by the renderer to the largest 16:10 box that fits the stage */
+/* sized by the renderer to fill the stage; the camera follows the car */
 #stage-inner {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
   border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-stage);

@@ -9,12 +9,12 @@
  */
 const RTMaps = require('../public/maps.js');
 
-const { w: WORLD_W, h: WORLD_H } = RTMaps.WORLD;
 let failures = 0;
 
 for (const map of RTMaps.MAPS) {
   const { pts, total } = map.path;
   const hw = map.halfWidth;
+  const { w: WORLD_W, h: WORLD_H } = map.world;
   const issues = [];
 
   for (const [x, y] of pts) {
@@ -26,7 +26,7 @@ for (const map of RTMaps.MAPS) {
 
   const minGap = 2 * hw + 15;
   const arcExclusion = 3 * hw;
-  const nearCrossing = ([x, y]) => map.crossing && Math.hypot(x - map.crossing.x, y - map.crossing.y) < 240 * RTMaps.SCALE;
+  const nearCrossing = ([x, y]) => map.crossing && Math.hypot(x - map.crossing.x, y - map.crossing.y) < 240 * map.scale;
   let worst = { d: Infinity };
   for (let i = 0; i < pts.length; i++) {
     if (nearCrossing(pts[i])) continue;

@@ -182,6 +182,11 @@ sockets per IP, 200 rooms, 16 KB per socket message and 4 KB per JSON body.
 | Integration Esses | snow | ●●●●○ A weave with black ice |
 | Double Downtime | datacenter | ●●●●● Two opposing hairpin fingers |
 | Merge Conflict | the void | ●●●●● A figure-8 with a live crossing |
+| End-to-End | parkland | ●●●●○ The long one: about four times a classic lap (~45 s) |
+
+The camera follows your car, with a minimap of the whole circuit in the
+corner. During the countdown it shows the whole track, then zooms onto your
+car at the start; once you finish (or are out) it follows the race leader.
 
 ## Cars
 
@@ -203,7 +208,7 @@ scripts/admin.js     list profiles / release an orphaned name
 public/maps.js       tracks + geometry      ┐
 public/cars.js       car roster + stats     ├ shared by server and client
 public/items.js      powerups, flags, copy  ┘
-public/js/render.js  canvas renderer: themes, scenery, particles
+public/js/render.js  canvas renderer: follow camera, minimap, themes, scenery, particles
 public/js/audio.js   synthesized sound effects and music (no audio files)
 public/js/main.js    screens, networking, interpolation, HUD, demo form
 public/tokens.css    design tokens: brand colours, type, space, shadows
@@ -226,8 +231,12 @@ and it reports lap times per track and whether the car bodies are still balanced
 To add a track, add an entry to `public/maps.js` (control points are smoothed
 automatically; item rows, boost pads and oil are placed for you) and run
 `node test/validate-maps.js`. Tracks are drawn on a 1600×1000 design grid and
-scaled into the world by `SCALE` in that file — that one number sets how big
-every track is relative to the cars, and the whole track always fits on screen.
+scaled into the world by `SCALE` in that file (1.4), or by a track's own
+`scale` — End-to-End uses 4.0, which is what makes it long. The road width is
+not scaled with the layout, so a bigger scale means a longer lap, not a wider
+road. Each track has its own world size (`map.world`) and the camera follows
+the car, so a track no longer has to fit on screen. Long tracks get an item row
+roughly every 2300 px, and races on them get proportionally longer time limits.
 
 ## Tests
 

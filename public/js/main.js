@@ -223,9 +223,9 @@
     const ctx = cv.getContext('2d');
     const base = document.createElement('canvas');
     base.width = cv.width; base.height = cv.height;
-    const world = RTMaps.WORLD;
-    const k = cv.width / world.w, offY = (cv.height - world.h * k) / 2;
-    const CAR_SCALE = 2.3;                     // cars are drawn larger than life so they read at this size
+    // cars are drawn larger than life so they read at this size; long tracks
+    // live in bigger worlds, so scale the cars up with the world
+    let k = 1, offY = 0, CAR_SCALE = 2.3, lane = 1;
     const LANES = [-0.42, 0.38, -0.05, 0.5], PACE = [1, 0.93, 1.07, 0.88];
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let map = null, cars = [], raf = 0, last = 0;
@@ -233,10 +233,14 @@
 
     function setMap(m) {
       map = m;
+      k = cv.width / map.world.w;
+      offY = (cv.height - map.world.h * k) / 2;
+      lane = Math.max(1, map.world.w / 2240);
+      CAR_SCALE = 2.3 * lane;
       R.drawMapPreview(base, map);
-      cars = LANES.map((lane, i) => ({
+      cars = LANES.map((l, i) => ({
         car: CARS[(map.id * 3 + i * 5) % CARS.length],
-        u: 0.03 + i * 0.24, lane: lane * (map.halfWidth - 30), pace: PACE[i], angle: null,
+        u: 0.03 + i * 0.24, lane: l * (map.halfWidth - 30) * lane, pace: PACE[i], angle: null,
       }));
       $('hero-track-name').textContent = map.name;
       $('hero-track-desc').textContent = map.desc;
@@ -249,7 +253,7 @@
         const here = RTMaps.pointAt(map.path, c.u);
         const ahead = RTMaps.pointAt(map.path, c.u + 170 / total);
         const turn = Math.abs(angNorm(Math.atan2(ahead.ty, ahead.tx) - Math.atan2(here.ty, here.tx)));
-        c.u = (c.u + (520 * c.pace * (1 - 0.5 * Math.min(1, turn / 1.2)) * dt) / total) % 1;
+        c.u = (c.u + (520 * lane * c.pace * (1 - 0.5 * Math.min(1, turn / 1.2)) * dt) / total) % 1;
       }
     }
 
@@ -719,7 +723,7 @@
   const SPIN_VERBS = { cab: 'sent to CAB review', oops: "OOPS'd", missile: 'rolled back', giant: 'flattened' };
 
   function onEvent(e, snap) {
-    const P = (i) => snap.p[i] || { x: RTMaps.WORLD.w / 2, y: RTMaps.WORLD.h / 2 };
+    const P = (i) => snap.p[i] || { x: race.map.world.w / 2, y: race.map.world.h / 2 };
     const loud = (i) => (isMe(i) ? 1 : 0.35);
     switch (e.k) {
       case 'go':
