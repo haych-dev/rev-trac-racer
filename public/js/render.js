@@ -1217,5 +1217,6 @@
   }
 
   RT.Render = { init, resize, frame, resetRace, drawCarBody, drawMapPreview, fx,
-    camera: () => ({ x: cam.x, y: cam.y, z: cam.z, follow: cam.follow }) };
+    camera: () => ({ x: cam.x, y: cam.y, z: cam.z, follow: cam.follow }),
+    scenery: sceneryFor }; // scenery placement, shared with the 3D prototype
 })();

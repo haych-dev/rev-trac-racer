@@ -2,7 +2,39 @@
 (() => {
   'use strict';
   const RT = window.RT;
-  const R = RT.Render, A = RT.Audio;
+  const A = RT.Audio;
+  // Two renderers: the 2D one (js/render.js) and a 3D prototype
+  // (js/render3d.js, three.js), switched with V in a race and remembered.
+  // The 3D one is only downloaded the first time someone asks for it. R sends
+  // every call to whichever is active, so the rest of this file is unchanged.
+  const R2D = RT.Render;
+  let R3 = null, want3D = false, loading3D = null;
+  try { want3D = localStorage.getItem('rtr-view') === '3d'; } catch { /* private mode */ }
+  const active = () => (want3D && R3 ? R3 : R2D);
+  const R = {
+    init: (cv) => R2D.init(cv),
+    resize: () => { R2D.resize(); if (R3) R3.resize(); },
+    frame: (v, dt, now) => active().frame(v, dt, now),
+    resetRace: () => { R2D.resetRace(); if (R3) R3.resetRace(); },
+    drawCarBody: R2D.drawCarBody,
+    drawMapPreview: R2D.drawMapPreview,
+    fx: new Proxy({}, { get: (_, k) => (...args) => active().fx[k](...args) }),
+  };
+  function applyView() {
+    const on = want3D && !!R3;
+    $('game-canvas').style.visibility = on ? 'hidden' : '';
+    if (R3) R3.show(on);
+  }
+  function setView3D(on) {
+    want3D = on;
+    try { localStorage.setItem('rtr-view', on ? '3d' : '2d'); } catch { /* private mode */ }
+    if (on && !R3 && !loading3D) {
+      loading3D = import('./render3d.js')
+        .then((m) => { R3 = m.create($('stage-inner')); applyView(); })
+        .catch((err) => { console.error('[3d] could not load:', err); want3D = false; loading3D = null; applyView(); });
+    }
+    applyView();
+  }
   const { MAPS } = RTMaps;
   const { CARS, BODIES, statsFor } = RTCars;
   const { ITEMS, CHAOS, FLAGS: F, AWARDS, POINTS } = RTItems;
@@ -76,6 +108,7 @@
   }
 
   R.init($('game-canvas'));
+  if (want3D) setView3D(true);
   window.addEventListener('resize', () => R.resize());
   socket.on('connect', () => { myId = socket.id; });
 
@@ -1068,6 +1101,7 @@
     if (e.code === 'KeyM') { A.unlock(); A.cycleMode(); refreshSoundButton(); return; }
     if (screen !== 'game') return;
     if (e.code === 'Escape') { e.preventDefault(); exitRace(); return; }
+    if (e.code === 'KeyV') { if (!e.repeat) setView3D(!want3D); return; }
     if (!inRace()) return;
     A.unlock();
     if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) socket.emit('useItem'); return; }
@@ -1113,6 +1147,7 @@
   window.__rt = {
     frame: () => { const now = performance.now(); const dt = Math.min(250, now - last); last = now; if (screen === 'game' && race) { const v = getView(now); if (v) { R.frame(v, dt || 16, now); updateHud(v, now); } } },
     race: () => race,
+    view3d: () => R3,
     lobby: () => lobby,
     screen: () => screen,
     heroTrack: (seconds) => { for (let t = 0; t < seconds; t += 1 / 60) heroTrack.step(1 / 60); heroTrack.draw(); },
