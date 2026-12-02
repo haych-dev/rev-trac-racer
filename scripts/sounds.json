@@ -1,0 +1,183 @@
+{
+  "_about": "Prompts for scripts/make-sounds.mjs (ElevenLabs). Each key is a sound name used by public/js/audio.js. level = playback loudness after peak-normalising (0-1). loop = generate as a seamless loop. Regenerate one with: node scripts/make-sounds.mjs --only boost --force",
+  "style": "Arcade kart racing game sound effect, clean and punchy, no music, no voices.",
+  "sfx": {
+    "click": {
+      "seconds": 0.5,
+      "level": 0.18,
+      "text": "Soft, very short UI click, a clean modern interface button tap."
+    },
+    "count": {
+      "seconds": 0.5,
+      "level": 0.35,
+      "text": "A single race countdown beep, mid pitch, clean electronic tone."
+    },
+    "go": {
+      "seconds": 1.0,
+      "level": 0.45,
+      "text": "Race start GO beep, a bright higher-pitched tone with an energetic whoosh."
+    },
+    "pickup": {
+      "seconds": 0.7,
+      "level": 0.35,
+      "text": "Item box pickup: a sparkly magical chime with a quick rising shimmer."
+    },
+    "boost": {
+      "seconds": 1.5,
+      "level": 0.5,
+      "text": "Turbo boost: a powerful rocket whoosh with an engine roar surging forward."
+    },
+    "pad": {
+      "seconds": 0.8,
+      "level": 0.35,
+      "text": "Driving over a speed boost pad: a quick electric zap with a rising whoosh."
+    },
+    "mini1": {
+      "seconds": 0.5,
+      "level": 0.3,
+      "text": "Small drift mini-turbo burst: a short spark crackle and quick whoosh."
+    },
+    "mini2": {
+      "seconds": 0.8,
+      "level": 0.38,
+      "text": "Big drift mini-turbo burst: crackling sparks and a strong rising whoosh."
+    },
+    "spin": {
+      "seconds": 1.2,
+      "level": 0.45,
+      "text": "A go-kart spinning out: tyres screeching in a spiral with a comedic wobble."
+    },
+    "bump": {
+      "seconds": 0.5,
+      "level": 0.4,
+      "text": "Two small go-karts bumping into each other: a light plastic and metal thud."
+    },
+    "lock": {
+      "seconds": 0.8,
+      "level": 0.4,
+      "text": "A heavy padlock snapping shut with a mechanical clamp and a chain clunk."
+    },
+    "shield": {
+      "seconds": 1.0,
+      "level": 0.38,
+      "text": "An energy shield powering up: a bright glassy hum with a shimmering ring."
+    },
+    "oops": {
+      "seconds": 1.2,
+      "level": 0.45,
+      "text": "Comedic failure: a cartoon boing followed by a deflating whoomp."
+    },
+    "missile": {
+      "seconds": 1.2,
+      "level": 0.42,
+      "text": "A small homing rocket launching: a fizzing whoosh with rising missile thrust."
+    },
+    "boom": {
+      "seconds": 1.2,
+      "level": 0.6,
+      "text": "A cartoon arcade explosion: a punchy boom with a little debris, short tail."
+    },
+    "swap": {
+      "seconds": 0.8,
+      "level": 0.38,
+      "text": "Teleport swap: a quick sci-fi zip that warps back and forth."
+    },
+    "freeze": {
+      "seconds": 1.0,
+      "level": 0.4,
+      "text": "Ice freezing over instantly: a crystalline crackle and a frosty shimmer."
+    },
+    "ink": {
+      "seconds": 0.7,
+      "level": 0.42,
+      "text": "A thick ink splat: a wet, gooey splash hitting glass."
+    },
+    "giant": {
+      "seconds": 1.2,
+      "level": 0.45,
+      "text": "A vehicle growing to giant size: a deep rising mechanical rumble and a stomp."
+    },
+    "auto": {
+      "seconds": 1.0,
+      "level": 0.35,
+      "text": "Robot autopilot engaging: quick ascending digital beeps and a servo whirr."
+    },
+    "cab": {
+      "seconds": 0.6,
+      "level": 0.35,
+      "text": "A cardboard box dropped on the road: a papery thump and a rubber stamp."
+    },
+    "oil": {
+      "seconds": 0.8,
+      "level": 0.38,
+      "text": "A car sliding through an oil slick: a slippery squelch and a tyre slip."
+    },
+    "block": {
+      "seconds": 0.6,
+      "level": 0.38,
+      "text": "An attack blocked by a force field: a bright metallic deflection ping."
+    },
+    "lap": {
+      "seconds": 0.8,
+      "level": 0.35,
+      "text": "Lap complete chime: two quick, bright ascending notes."
+    },
+    "best": {
+      "seconds": 1.2,
+      "level": 0.4,
+      "text": "New best lap: a short, rising, triumphant three-note chime."
+    },
+    "final": {
+      "seconds": 1.2,
+      "level": 0.4,
+      "text": "Final lap alert: two short beeps and a higher held beep."
+    },
+    "finish": {
+      "seconds": 2.5,
+      "level": 0.45,
+      "text": "Race finish: a short celebratory jingle with chequered-flag excitement."
+    },
+    "elim": {
+      "seconds": 1.5,
+      "level": 0.5,
+      "text": "A racer eliminated: a descending sad whistle followed by an explosion."
+    },
+    "chaos": {
+      "seconds": 1.5,
+      "level": 0.42,
+      "text": "A two-tone warning siren: a short emergency klaxon, two cycles."
+    },
+    "honk": {
+      "seconds": 0.6,
+      "level": 0.38,
+      "text": "A cartoon car horn: a short double honk."
+    },
+    "reset": {
+      "seconds": 0.6,
+      "level": 0.32,
+      "text": "Respawn teleport: a quick rising sci-fi whoosh."
+    },
+    "record": {
+      "seconds": 2.0,
+      "level": 0.45,
+      "text": "New track record: a bright ascending arpeggio with sparkle, celebratory."
+    }
+  },
+  "loops": {
+    "engine": {
+      "seconds": 4,
+      "level": 0.18,
+      "text": "A steady go-kart petrol engine at medium revs, constant pitch, no gear changes, recorded from close behind. Seamless loop."
+    },
+    "skid": {
+      "seconds": 3,
+      "level": 0.25,
+      "text": "A continuous tyre screech on asphalt, a steady sustained skid. Seamless loop."
+    }
+  },
+  "music": {
+    "seconds": 60,
+    "level": 0.35,
+    "text": "Upbeat instrumental arcade racing game music: energetic synthwave with punchy drums, driving bass and a catchy lead, around 132 BPM, loops seamlessly, no vocals."
+  }
+}

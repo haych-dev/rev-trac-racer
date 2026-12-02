@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sound check · Rev-Trac Racer</title>
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="tokens.css" />
+  <style>
+    body { font-family: var(--font-sans, system-ui, sans-serif); background: var(--color-canvas, #f4f6f9); color: var(--color-ink, #1b2333); margin: 0; padding: 24px 16px 48px; }
+    main { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 24px; margin: 0 0 4px; }
+    p.lead { margin: 0 0 20px; color: var(--color-muted, #5b6577); line-height: 1.5; }
+    .grid { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 10px; align-items: center; }
+    .grid .name { font-weight: 700; }
+    .grid .name small { display: block; font-weight: 400; color: var(--color-muted, #5b6577); font-size: 12px; }
+    h2 { font-size: 15px; margin: 24px 0 8px; text-transform: uppercase; letter-spacing: .06em; color: var(--color-muted, #5b6577); }
+    button { font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 10px; border: 1px solid var(--color-rule, #d5dbe5); background: var(--color-paper, #fff); color: inherit; cursor: pointer; min-width: 64px; }
+    button.new { border-color: #1e396b; background: #1e396b; color: #fff; }
+    button:disabled { opacity: .35; cursor: default; }
+    .status { margin: 0 0 16px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Sound check</h1>
+    <p class="lead">Every game sound, old (synthesized in the browser) against new (generated once with ElevenLabs). “New” is greyed out where no file has been made yet; the game uses the old sound there.</p>
+    <p class="status" id="status">Loading…</p>
+    <h2>Effects</h2>
+    <div class="grid" id="sfx"></div>
+    <h2>Engine, tyres and music</h2>
+    <div class="grid" id="loops"></div>
+  </main>
+  <script src="js/audio.js"></script>
+  <script>
+    (() => {
+      const A = RT.Audio;
+      const row = (host, name, note, hasOld, hasNew) => {
+        const n = document.createElement('div'); n.className = 'name'; n.innerHTML = `${name}${note ? `<small>${note}</small>` : ''}`;
+        const o = document.createElement('button'); o.textContent = 'Old'; o.disabled = !hasOld; o.onclick = () => A.preview(name, 'old');
+        const w = document.createElement('button'); w.textContent = 'New'; w.className = 'new'; w.disabled = !hasNew; w.onclick = () => A.preview(name, 'new');
+        host.append(n, o, w);
+      };
+      function render() {
+        const got = A.loaded();
+        const sfx = document.getElementById('sfx'), loops = document.getElementById('loops');
+        sfx.innerHTML = ''; loops.innerHTML = '';
+        for (const name of A.names()) row(sfx, name, '', true, got.sfx.includes(name));
+        row(loops, 'engine', 'loop, 3 s preview', false, got.loops.includes('engine'));
+        row(loops, 'skid', 'loop, 3 s preview', false, got.loops.includes('skid'));
+        row(loops, 'music', '12 s preview', false, got.music);
+        const n = got.sfx.length + got.loops.length + (got.music ? 1 : 0);
+        document.getElementById('status').textContent = n ? `${n} recorded sounds loaded.` : 'No recorded sounds yet: everything plays the synthesized version.';
+      }
+      // audio can only start after a click, and files load once it has
+      document.addEventListener('click', () => { A.unlock(); setTimeout(render, 1500); }, { once: true });
+      A.unlock();
+      render();
+      setTimeout(render, 2500);
+    })();
+  </script>
+</body>
+</html>

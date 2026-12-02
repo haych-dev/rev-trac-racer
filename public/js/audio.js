@@ -1,4 +1,9 @@
-/* Rev-Trac Racer — sound. Everything is synthesized with WebAudio: no assets.
+/* Rev-Trac Racer — sound.
+ * Recorded sounds in public/sfx/ (made once with ElevenLabs by
+ * scripts/make-sounds.mjs, listed in sfx/manifest.json) are used where they
+ * exist; every sound also has a synthesized WebAudio version, used until its
+ * file has loaded, or if there is no file. So the game is never silent and
+ * works with no sound files at all.
  * Modes: 2 = sound effects + music, 1 = sound effects only, 0 = silent. */
 (() => {
   'use strict';
@@ -25,7 +30,51 @@
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     applyMode();
+    loadSamples();
     return true;
+  }
+
+  // ---- recorded sounds -------------------------------------------------------
+  // Each file is peak-normalised on load, then played at its manifest `level`,
+  // so a quiet or loud generation does not need hand-mixing.
+  const samples = { sfx: {}, loops: {}, music: null };
+  let samplesRequested = false;
+  function peakOf(buf) {
+    let p = 0.0001;
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < d.length; i += 2) { const v = Math.abs(d[i]); if (v > p) p = v; }
+    }
+    return Math.min(1, p);
+  }
+  function loadSamples() {
+    if (samplesRequested || !ac) return;
+    samplesRequested = true;
+    const load = (entry, put) => fetch('sfx/' + entry.file)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+      .then((b) => new Promise((res, rej) => ac.decodeAudioData(b, res, rej)))
+      .then((buf) => put({ buf, gain: (entry.level || 0.4) / peakOf(buf) }))
+      .catch(() => { /* keep the synthesized version */ });
+    fetch('sfx/manifest.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((m) => {
+        if (!m) return;
+        for (const [n, e] of Object.entries(m.sfx || {})) load(e, (v) => { samples.sfx[n] = v; });
+        for (const [n, e] of Object.entries(m.loops || {})) load(e, (v) => { samples.loops[n] = v; });
+        if (m.music) load(m.music, (v) => { samples.music = v; if (musicOn) { stopChiptune(); startMusicSample(); } });
+      })
+      .catch(() => { /* no sound files: synthesized only */ });
+  }
+  function playSample(smp, scale, rate = 1, bus = sfxBus) {
+    const src = ac.createBufferSource();
+    src.buffer = smp.buf;
+    src.playbackRate.value = rate;
+    const g = ac.createGain();
+    g.gain.value = smp.gain * scale;
+    src.connect(g);
+    g.connect(bus);
+    src.start();
+    return { src, g };
   }
 
   function applyMode() {
@@ -118,15 +167,58 @@
     record: (s) => seq([659, 784, 988, 1319, 1568], 0.09, { type: 'triangle', vol: 0.12, dur: 0.2, scale: s }),
   };
 
+  // Sounds that repeat a lot get a little random pitch so they do not machine-gun.
+  const VARY = new Set(['bump', 'spin', 'pickup', 'boom', 'click', 'oil', 'cab', 'block']);
   function sfx(name, scale = 1, extra) {
     if (mode < 1 || scale <= 0 || !SFX[name] || !ensure()) return;
+    const smp = samples.sfx[name];
+    if (smp) {
+      const rate = name === 'honk' ? (extra || 1) : VARY.has(name) ? 1 + (Math.random() - 0.5) * 0.08 : 1;
+      playSample(smp, scale, rate);
+      return;
+    }
     SFX[name](scale, extra);
   }
 
   // ---- engine + tyre squeal (continuous) -----------------------------------
+  // A recorded engine loop (sped up with the car) once it has loaded, the
+  // synthesized one until then; likewise the tyre squeal.
   let eng = null;
+  function stopEngine() {
+    if (!eng) return;
+    for (const n of eng.nodes) { try { n.stop(); } catch (e) { /* already stopped */ } }
+    eng.g.disconnect(); eng.sg.disconnect();
+    eng = null;
+  }
+  function buildSampleEngine() {
+    const e = samples.loops.engine;
+    const src = ac.createBufferSource(); src.buffer = e.buf; src.loop = true;
+    const g = ac.createGain(); g.gain.value = 0;
+    src.connect(g); g.connect(sfxBus); src.start();
+    let sk, sg = ac.createGain(); sg.gain.value = 0;
+    const s = samples.loops.skid;
+    if (s) {
+      sk = ac.createBufferSource(); sk.buffer = s.buf; sk.loop = true;
+      sk.connect(sg);
+    } else {
+      sk = ac.createBufferSource(); sk.buffer = noiseBuf; sk.loop = true;
+      const sf = ac.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 2300; sf.Q.value = 2.5;
+      sk.connect(sf); sf.connect(sg);
+    }
+    sg.connect(sfxBus); sk.start();
+    return { kind: 'sample', src, g, sg, nodes: [src, sk], gain: e.gain, skidGain: s ? s.gain : 0.07 };
+  }
   function engine(speed, on, skid) {
     if (!ac) return;
+    if (eng && eng.kind === 'synth' && samples.loops.engine) stopEngine();
+    if (!eng && samples.loops.engine) eng = buildSampleEngine();
+    if (eng && eng.kind === 'sample') {
+      const t = ac.currentTime;
+      eng.src.playbackRate.setTargetAtTime(Math.min(2, Math.max(0.6, 0.62 + speed / 640)), t, 0.06);
+      eng.g.gain.setTargetAtTime(on ? eng.gain * (0.55 + Math.min(0.45, speed / 900)) : 0, t, 0.08);
+      eng.sg.gain.setTargetAtTime(on ? Math.min(1, skid || 0) * eng.skidGain : 0, t, 0.05);
+      return;
+    }
     if (!eng) {
       const o1 = ac.createOscillator(); o1.type = 'sawtooth';
       const o2 = ac.createOscillator(); o2.type = 'square';
@@ -139,7 +231,7 @@
       const sg = ac.createGain(); sg.gain.value = 0;
       sk.connect(sf); sf.connect(sg); sg.connect(sfxBus);
       sk.start();
-      eng = { o1, o2, filt, g, sg };
+      eng = { kind: 'synth', o1, o2, filt, g, sg, nodes: [o1, o2, sk] };
     }
     const t = ac.currentTime;
     const f = 58 + speed * 0.4;
@@ -160,7 +252,7 @@
   ];
   const ARP = [0, 2, 1, 3, 2, 4, 3, 5, 4, 2, 3, 1, 2, 0, 1, 2];
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
-  let musicTimer = null, musicStep = 0, musicNext = 0;
+  let musicTimer = null, musicStep = 0, musicNext = 0, musicOn = false, musicSrc = null;
 
   function scheduleStep(s, at) {
     const bar = Math.floor(s / 16) % 4, st = s % 16;
@@ -177,12 +269,29 @@
     tone(hz(ch.root + 12 + tones[ARP[st]]), STEP * 0.9, { type: 'square', vol: 0.022, at, bus });
   }
 
+  function stopChiptune() { if (musicTimer) { clearInterval(musicTimer); musicTimer = null; } }
+  function startMusicSample() {
+    if (musicSrc || !samples.music) return;
+    musicSrc = playSample(samples.music, 0, 1, musicBus);
+    musicSrc.src.loop = true;
+    musicSrc.g.gain.setTargetAtTime(samples.music.gain, ac.currentTime, 0.4);
+  }
+  function stopMusicSample() {
+    if (!musicSrc) return;
+    const m = musicSrc; musicSrc = null;
+    m.g.gain.setTargetAtTime(0, ac.currentTime, 0.15);
+    try { m.src.stop(ac.currentTime + 0.8); } catch (e) { /* already stopped */ }
+  }
   function music(on) {
+    musicOn = !!on;
     if (!on) {
-      if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+      stopChiptune();
+      if (ac) stopMusicSample();
       return;
     }
-    if (musicTimer || !ensure()) return;
+    if (!ensure()) return;
+    if (samples.music) { startMusicSample(); return; }
+    if (musicTimer) return;
     musicStep = 0;
     musicNext = ac.currentTime + 0.08;
     musicTimer = setInterval(() => {
@@ -203,8 +312,24 @@
     return mode;
   }
 
+  // For the sound-check page: play a sound's recorded ('new') or synthesized
+  // ('old') version, and list what has loaded.
+  function preview(name, which) {
+    if (!ensure()) return;
+    unlock();
+    const smp = samples.sfx[name] || samples.loops[name] || (name === 'music' ? samples.music : null);
+    if (which === 'new' && smp) {
+      const p = playSample(smp, 1, 1, name === 'music' ? musicBus : sfxBus);
+      if (samples.loops[name] || name === 'music') p.src.stop(ac.currentTime + (name === 'music' ? 12 : 3));
+    } else if (SFX[name]) {
+      SFX[name](1, name === 'honk' ? 1 : undefined);
+    }
+  }
+  const loaded = () => ({ sfx: Object.keys(samples.sfx), loops: Object.keys(samples.loops), music: !!samples.music });
+
   RT.Audio = {
-    unlock, sfx, engine, music, cycleMode,
+    unlock, sfx, engine, music, cycleMode, preview, loaded,
+    names: () => Object.keys(SFX),
     get mode() { return mode; },
     icon: () => (mode === 2 ? '🔊' : mode === 1 ? '🔈' : '🔇'),
     label: () => (mode === 2 ? 'Sound + music' : mode === 1 ? 'Sound effects only' : 'Muted'),
