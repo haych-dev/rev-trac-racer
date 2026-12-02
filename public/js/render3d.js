@@ -121,63 +121,318 @@ function rail(samples, a, b, h, skip) {
 }
 
 // ---- cars -----------------------------------------------------------------
-// Rough proportions per body type: length, width, body height, cabin
-// (length, height, x offset; 0 = none), wings for formula cars.
-const BODY = {
-  formula:  { L: 44, W: 12, H: 8,  cab: [12, 6, -2], wing: true, wheelR: 7 },
-  muscle:   { L: 44, W: 24, H: 11, cab: [18, 9, -4], wheelR: 7 },
-  van:      { L: 46, W: 26, H: 22, cab: [0, 0, 0],  wheelR: 7 },
-  kart:     { L: 34, W: 20, H: 6,  cab: [8, 8, -6], wheelR: 6 },
-  ute:      { L: 46, W: 24, H: 11, cab: [16, 10, 6], wheelR: 7 },
-  roadster: { L: 42, W: 22, H: 9,  cab: [10, 7, -6], wheelR: 7 },
-  beetle:   { L: 38, W: 24, H: 14, cab: [18, 10, -2], wheelR: 7 },
-  wedge:    { L: 46, W: 24, H: 8,  cab: [16, 6, -2], wheelR: 7 },
+// Each body type is a small model: a side profile extruded across the car's
+// width for the shell, plus glass, lights, trim and four wheels. x is forward,
+// y is up, z is across. To keep draw calls down a car is merged into three
+// meshes (paint, trim, lights) plus its wheels; trim and lights carry their
+// colours per vertex.
+const C = { glass: 0x1b2636, dark: 0x16181d, chrome: 0xc9ced6, rim: 0xd9dde4, tyre: 0x15171c,
+  head: 0xfff3c4, tail: 0xff2b2b, white: 0xf4f6f8, seat: 0x2a2d35, wood: 0x9a6a3a, amber: 0xffa31a };
+
+function mergeC(parts) {
+  const geo = merge(parts.map((p) => p[0]));
+  const n = geo.attributes.position.count;
+  const colr = new Float32Array(n * 3);
+  let o = 0;
+  const k = new THREE.Color();
+  for (const [g, hex] of parts) {
+    k.set(hex);
+    const cnt = (g.index ? g.index.count : g.attributes.position.count);
+    for (let i = 0; i < cnt; i++, o++) { colr[o * 3] = k.r; colr[o * 3 + 1] = k.g; colr[o * 3 + 2] = k.b; }
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colr, 3));
+  return geo;
+}
+// side profile [[x, y], ...] extruded to width w, edges softened
+function prof(pts, w, bevel = 0.8) {
+  const s = new THREE.Shape();
+  s.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]);
+  s.closePath();
+  const d = Math.max(0.2, w - 2 * bevel);
+  const g = new THREE.ExtrudeGeometry(s, { depth: d, steps: 1, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1 });
+  g.deleteAttribute('uv');
+  return at(g, 0, 0, -d / 2);
+}
+const box = (l, h, w, x, y, z) => at(new THREE.BoxGeometry(l, h, w), x, y, z);
+const ball = (rx, ry, rz, x, y, z) => { const g = new THREE.SphereGeometry(1, 14, 10); g.scale(rx, ry, rz); return at(g, x, y, z); };
+const tubeX = (r, l, x, y, z) => { const g = new THREE.CylinderGeometry(r, r, l, 10); g.rotateZ(Math.PI / 2); return at(g, x, y, z); };
+const both = (f) => [f(-1), f(1)];   // mirror a part across the car
+
+// Every builder returns { paint: [geo], trim: [[geo, colour]], lights: [[geo, colour]],
+// wheels: { r, w, rear: x, front: x, track: half-width, rearR? }, flameY, tail: x }.
+const CAR_MODELS = {
+  muscle() {
+    const W = 24;
+    return {
+      paint: [
+        prof([[-22, 4], [22, 4], [22.5, 10], [20, 13.2], [-19, 14], [-22, 12.5]], W),
+        box(12, 1.2, W * 0.72, -4, 21.4, 0),                       // roof
+        box(3.5, 1, W - 1, -21, 17.6, 0),                          // boot spoiler
+      ],
+      trim: [
+        [prof([[-14, 13.8], [-10.5, 21], [2.5, 21], [9, 13.6]], W * 0.78, 0.4), C.glass],
+        [box(9, 2.2, 7, 12, 14.2, 0), C.dark],                     // bonnet scoop
+        ...both((s) => [box(40, 0.3, 2.2, 0, 14.25, s * 3.2), C.white]),   // racing stripes
+        ...both((s) => [box(11.5, 0.3, 2.2, -4, 22.1, s * 3.2), C.white]),
+        ...both((s) => [box(1.2, 3.4, 1.2, -21, 15.6, s * 9), C.dark]),    // spoiler struts
+        [box(1.2, 3.2, 13, 22.6, 8.4, 0), C.dark],                 // grille
+        [box(2, 2, W + 0.6, 22.3, 5.2, 0), C.chrome],              // bumpers
+        [box(2, 2, W + 0.6, -22.3, 5.4, 0), C.chrome],
+        ...both((s) => [tubeX(1.1, 4, -23, 4.6, s * 7), C.chrome]),
+      ],
+      lights: [
+        ...both((s) => [box(1, 2.6, 4.6, 22.9, 9.6, s * 8.6), C.head]),
+        ...both((s) => [box(1, 2.2, 6.5, -22.7, 10.6, s * 7.6), C.tail]),
+      ],
+      wheels: { r: 7, w: 6, rear: -13.5, front: 13.5, track: W / 2 + 0.5 }, flameY: 8, tail: -23,
+    };
+  },
+  wedge() {
+    const W = 24;
+    return {
+      paint: [
+        prof([[-23, 4], [23.5, 4], [23.5, 6], [11, 11], [-6, 13.5], [-20, 13.2], [-23, 10.5]], W),
+        box(8, 1, W * 0.6, -3, 18.2, 0),                           // roof
+        box(4.5, 1, W + 1, -21, 19.6, 0),                          // rear wing
+        ...both((s) => box(4.5, 6, 1, -21, 16.6, s * (W / 2))),    // wing endplates
+      ],
+      trim: [
+        [prof([[-10.5, 13.2], [-6.5, 18], [1.5, 18], [11.5, 11.2]], W * 0.7, 0.4), C.glass],
+        [box(4, 1, W + 1.5, 22.5, 4.3, 0), C.dark],                // splitter
+        [box(7, 1.6, W - 4, -18, 13.6, 0), C.dark],                // engine cover louvres
+        ...both((s) => [box(9, 3.5, 0.8, -8, 9, s * (W / 2 + 0.2)), C.dark]),   // side intakes
+        ...both((s) => [box(22, 0.8, 0.5, 4, 5.4, s * (W / 2 + 0.2)), C.dark]), // sills
+        [box(1.5, 2.5, W - 6, -23.2, 6, 0), C.dark],               // diffuser
+        ...both((s) => [tubeX(1.3, 3, -23.5, 7.5, s * 3), C.chrome]),
+      ],
+      lights: [
+        ...both((s) => [box(4, 0.9, 4.5, 19.5, 7.9, s * 8.5), C.head]),
+        [box(0.8, 1.2, W - 3, -23.4, 11, 0), C.tail],              // full-width light bar
+      ],
+      wheels: { r: 7, w: 6.5, rear: -14, front: 14.5, track: W / 2 + 0.5 }, flameY: 8, tail: -23.5,
+    };
+  },
+  formula() {
+    return {
+      paint: [
+        prof([[-20, 4.5], [10, 4.5], [24, 5], [24, 6.5], [8, 10], [-3, 11.5], [-9, 16.5], [-12, 16.5], [-20, 11]], 9, 1),
+        ...both((s) => box(15, 5, 5.5, -5, 7.5, s * 7.2)),         // side pods
+        box(5.5, 1, 27, 24, 4.6, 0),                               // front wing
+        ...both((s) => box(6, 3.5, 0.9, 24, 5.8, s * 13.5)),
+        box(5.5, 1.2, 21, -22, 19.5, 0),                           // rear wing
+        box(5, 1, 21, -22, 15.5, 0),
+        ...both((s) => box(6.5, 9, 0.9, -22, 16, s * 10.5)),
+      ],
+      trim: [
+        [box(40, 1, 12, -1, 4, 0), C.dark],                        // floor
+        [box(6, 2, 6, -3.5, 11.6, 0), C.dark],                     // cockpit opening
+        ...both((s) => [box(2.5, 3.5, 1, 2.5, 7.5, s * 10), C.dark]),       // pod inlets
+        ...both((s) => [box(1.2, 1, 9, 13.5, 7, s * 8), C.dark]),           // front suspension
+        ...both((s) => [box(1.2, 1, 7, -15.5, 8, s * 8), C.dark]),          // rear suspension
+        [box(1.2, 6, 1.2, -21, 12.5, 0), C.dark],                  // rear wing pillar
+        [ball(3.2, 3.2, 3.2, -3.5, 14.2, 0), C.white],             // helmet
+        [box(1.6, 1.3, 4.6, -1.2, 14.6, 0), C.dark],               // visor
+        [prof([[-8, 15.5], [-1, 17.5], [2, 12], [1, 12], [-1.5, 16.3], [-8, 14.5]], 1.2, 0), C.dark], // halo
+      ],
+      lights: [[box(0.8, 2.4, 2, -24.6, 9, 0), C.tail]],
+      wheels: { r: 6.5, w: 6, rearR: 7.5, rearW: 7.5, rear: -15.5, front: 13.5, track: 13 }, flameY: 8, tail: -24,
+    };
+  },
+  kart() {
+    return {
+      paint: [
+        prof([[7, 4], [17.5, 4], [17.5, 6], [11, 9.5], [7, 9.5]], 10, 1),   // nose
+        ...both((s) => box(15, 3.6, 4, -1, 6, s * 9)),              // side pods
+        box(3, 3, 22, -16.5, 6.5, 0),                               // rear bumper
+        ball(3.6, 3.6, 3.6, -7.5, 19.5, 0),                         // helmet
+      ],
+      trim: [
+        [box(31, 1.6, 13, -1, 4.2, 0), C.dark],                     // floor pan
+        [prof([[-11, 5], [-3.5, 5], [-3.5, 7], [-8, 7.8], [-10.5, 15.5], [-12.5, 15.5]], 8.5, 0.6), C.seat],
+        [box(4.5, 8, 6.5, -7.5, 12.5, 0), C.white],                 // driver's torso
+        ...both((s) => [box(8, 1.8, 1.8, -3, 13.5, s * 3.6), C.white]),     // arms
+        [box(1.8, 1.4, 5, -4.8, 19.9, 0), C.dark],                  // visor
+        [tilt(new THREE.CylinderGeometry(0.6, 0.6, 9, 6), 0, -0.9).translate(4.5, 9.5, 0), C.dark], // steering column
+        [new THREE.TorusGeometry(2.8, 0.6, 6, 14).rotateY(Math.PI / 2).rotateZ(-0.6).translate(1.5, 13, 0), C.dark],
+        [box(6, 5, 5, -13, 8, 6.5), C.chrome],                      // engine
+        [tubeX(1, 7, -15, 6.5, -6.5), C.chrome],                    // exhaust
+        [box(1.2, 1, 24, 10.5, 5.5, 0), C.dark],                    // axles
+        [box(1.2, 1, 24, -12, 5.5, 0), C.dark],
+        [box(1.5, 1.5, 12, 18, 5, 0), C.dark],                      // front bumper
+      ],
+      lights: [],
+      wheels: { r: 5, w: 6, rearR: 5.6, rearW: 7.5, rear: -12, front: 10.5, track: 12.5 }, flameY: 7, tail: -18,
+    };
+  },
+  van() {
+    const W = 26;
+    return {
+      paint: [prof([[-23, 4], [23, 4], [23.5, 12], [21, 15.5], [15.5, 26.5], [-23, 26.5]], W, 1.2)],
+      trim: [
+        [prof([[21.6, 15.6], [16.4, 25.6], [15.4, 25.6], [20.6, 15.6]], W * 0.84, 0), C.glass],   // windscreen
+        ...both((s) => [box(8.5, 6.5, 0.6, 9.5, 20.5, s * (W / 2 + 0.1)), C.glass]),              // door windows
+        ...both((s) => [box(36, 2.2, 0.5, -3, 13.5, s * (W / 2 + 0.15)), C.white]),               // side stripe
+        ...both((s) => [box(0.4, 17, 0.5, 4, 14.5, s * (W / 2 + 0.15)), C.dark]),                 // door seams
+        ...both((s) => [box(0.4, 17, 0.5, -9, 14.5, s * (W / 2 + 0.15)), C.dark]),
+        [box(0.5, 17, 0.5, -23.3, 16, 0), C.dark],                  // rear door split
+        ...both((s) => [box(0.6, 5, 7, -23.3, 21.5, s * 6), C.glass]),      // rear windows
+        [box(2.2, 3, W + 0.8, 23, 5.6, 0), C.dark],                 // bumpers
+        [box(2.2, 3, W + 0.8, -23, 5.6, 0), C.dark],
+        [box(1, 2.6, 12, 23.7, 10, 0), C.dark],                     // grille
+        ...both((s) => [box(30, 1, 1, -5, 28.4, s * 9), C.chrome]),         // roof rack
+        ...[-16, -5, 6].map((x) => [box(1, 1.6, 20, x, 27.6, 0), C.chrome]),
+        ...both((s) => [box(2, 2.5, 1.5, 17, 19, s * (W / 2 + 1.2)), C.dark]),  // mirrors
+      ],
+      lights: [
+        ...both((s) => [box(1, 2.6, 4.5, 23.7, 10.2, s * 9.6), C.head]),
+        ...both((s) => [box(0.8, 6, 2, -23.4, 13, s * 11.6), C.tail]),
+      ],
+      wheels: { r: 7, w: 6, rear: -14, front: 14, track: W / 2 + 0.3 }, flameY: 10, tail: -23.5,
+    };
+  },
+  ute() {
+    const W = 24;
+    return {
+      paint: [
+        prof([[-23, 4.5], [23, 4.5], [23.5, 11.5], [21.5, 14.5], [6, 15.5], [-23, 15.5]], W),
+        prof([[-3, 15], [-1.5, 24.5], [9.5, 24.5], [15.5, 15]], W * 0.9, 0.8),      // cab
+        ...both((s) => box(20, 3, 1.2, -13, 17, s * (W / 2 - 0.6))),   // tray sides
+        box(1.2, 3, W, -22.4, 17, 0),                                // tailgate
+      ],
+      trim: [
+        [prof([[15.9, 15.4], [10, 24.2], [9, 24.2], [14.9, 15.4]], W * 0.78, 0), C.glass],   // windscreen
+        ...both((s) => [box(9.5, 5.6, 0.6, 4.5, 20.4, s * (W * 0.45 + 0.1)), C.glass]),
+        [box(0.6, 5, W * 0.7, -2.6, 20.6, 0), C.glass],             // rear window
+        [box(19, 0.5, W - 3, -13, 15.9, 0), C.dark],                // tray floor
+        [box(7, 6, 8, -15, 19, 3), C.wood],                         // cargo crate
+        [box(7.4, 1, 8.4, -15, 19, 3), C.dark],
+        [box(5, 4, 6, -8, 18, -5), C.wood],
+        ...both((s) => [box(1.4, 11, 1.4, -4.5, 21, s * (W / 2 - 1.5)), C.chrome]),  // roll bar
+        [box(1.4, 1.4, W - 3, -4.5, 26.4, 0), C.chrome],
+        ...both((s) => [box(1.4, 8, 1.4, 24.6, 9, s * 6), C.chrome]),               // bull bar
+        [box(1.4, 1.4, W - 4, 24.6, 12.5, 0), C.chrome],
+        [box(1.4, 1.4, W - 4, 24.6, 7, 0), C.chrome],
+        [box(2, 2.4, W + 0.6, -23, 5.6, 0), C.dark],                // rear bumper
+        ...both((s) => [box(12, 2.6, 1, 14, 8, s * (W / 2 + 0.6)), C.dark]),        // wheel-arch flares
+        ...both((s) => [box(12, 2.6, 1, -14, 8, s * (W / 2 + 0.6)), C.dark]),
+      ],
+      lights: [
+        ...both((s) => [box(1, 2.4, 4.4, 23.8, 11, s * 8.8), C.head]),
+        ...both((s) => [box(1, 1.2, 2, 25.4, 13.8, s * 4), C.amber]),   // spotlights on the bar
+        ...both((s) => [box(0.8, 3.6, 2.2, -23.2, 12, s * 10.4), C.tail]),
+      ],
+      wheels: { r: 8, w: 6.5, rear: -14, front: 14, track: W / 2 + 0.6 }, flameY: 9, tail: -24,
+    };
+  },
+  roadster() {
+    const W = 22;
+    return {
+      paint: [
+        prof([[-21, 4], [21, 4], [21.5, 8], [17, 11.6], [4, 12.6], [-14, 12.6], [-21, 10]], W, 1.2),
+        ...both((s) => ball(5.5, 1.6, 3.4, -13, 12.8, s * 4.6)),     // fairings behind the seats
+        ball(3.1, 3.1, 3.1, -6.5, 16, -4.6),                         // helmet
+      ],
+      trim: [
+        [prof([[5.6, 12.6], [2.6, 17.8], [1.8, 17.8], [4.8, 12.6]], W * 0.82, 0), C.glass],   // windscreen
+        [box(1.2, 0.9, W * 0.84, 2.2, 18.1, 0), C.chrome],
+        [box(12, 0.5, W * 0.74, -4, 13.1, 0), C.dark],              // cockpit
+        ...both((s) => [box(4.5, 5.5, 6.5, -8, 13.5, s * 4.6), C.seat]),
+        [box(1.6, 1.3, 4.4, -4.4, 16.4, -4.6), C.dark],             // visor
+        ...both((s) => [box(1.2, 4.5, 5.5, -10.6, 15.5, s * 4.6), C.chrome]),   // roll hoops
+        [box(30, 0.3, 2.4, 3, 12.75, 0), C.white],                  // centre stripe
+        [box(1.2, 2.2, 9, 21.9, 6.6, 0), C.dark],                   // grille
+        [box(1.6, 1.4, W, -21.4, 5.2, 0), C.chrome],
+        ...both((s) => [tubeX(1, 3.5, -22, 5, s * 6), C.chrome]),
+        ...both((s) => [box(2, 1.6, 1.2, 5, 14, s * (W / 2 + 0.8)), C.chrome]),  // mirrors
+      ],
+      lights: [
+        ...both((s) => [ball(0.9, 1.9, 2.2, 20.6, 9.2, s * 7.4), C.head]),
+        ...both((s) => [ball(0.8, 1.5, 2.4, -21.2, 9.6, s * 7.2), C.tail]),
+      ],
+      wheels: { r: 7, w: 6, rear: -13, front: 13.5, track: W / 2 + 0.6 }, flameY: 8, tail: -22,
+    };
+  },
+  beetle() {
+    const W = 24;
+    return {
+      paint: [
+        prof([[-18.5, 5], [18.5, 5], [19.5, 9.5], [15, 14], [-15, 14], [-19.5, 9.5]], W - 3, 2),
+        ball(7.5, 10.4, W * 0.36, -1, 13.5, 0),                        // roof (inside the glass bubble)
+        ...both((s) => ball(8.5, 6, 3.5, 12, 8.5, s * (W / 2 - 2))), // round wings over the wheels
+        ...both((s) => ball(8.5, 6, 3.5, -12, 8.5, s * (W / 2 - 2))),
+        ball(7, 3.5, 7, 15.5, 11, 0),                               // bonnet bulge
+      ],
+      trim: [
+        [ball(11.5, 9, W * 0.4, -1, 13.6, 0), C.glass],             // bubble canopy
+        [box(1.6, 1.6, W - 2, 20, 6, 0), C.chrome],                 // bumpers
+        [box(1.6, 1.6, W - 2, -20, 6, 0), C.chrome],
+        ...both((s) => [box(16, 1.2, 1.4, 0, 5.6, s * (W / 2 - 0.4)), C.dark]),  // running boards
+        [tubeX(1, 3.5, -20.5, 5, 5), C.chrome],
+        [box(6, 0.4, 5, -16, 13.2, 0), C.dark],                     // engine vents
+      ],
+      lights: [
+        ...both((s) => [ball(1.2, 2.3, 2.3, 18.4, 10.6, s * 7.4), C.head]),
+        ...both((s) => [ball(1, 1.6, 1.6, -19.2, 10.4, s * 7.6), C.tail]),
+      ],
+      wheels: { r: 6.5, w: 5.5, rear: -12, front: 12, track: W / 2 - 0.5 }, flameY: 9, tail: -20,
+    };
+  },
 };
 
+// tyre + rim + spokes, merged; the axle runs along z so rotation.z spins it
+const wheelGeos = new Map();
+function wheelGeo(r, w) {
+  const key = `${r}:${w}`;
+  if (wheelGeos.has(key)) return wheelGeos.get(key);
+  const cyl = (rad, wid, seg) => { const g = new THREE.CylinderGeometry(rad, rad, wid, seg); g.rotateX(Math.PI / 2); return g; };
+  const g = mergeC([
+    [cyl(r, w, 18), C.tyre],
+    [cyl(r * 0.62, w + 0.5, 14), C.rim],
+    [box(r * 1.1, 1.3, w + 0.9, 0, 0, 0), C.dark],
+    [box(1.3, r * 1.1, w + 0.9, 0, 0, 0), C.dark],
+    [cyl(r * 0.2, w + 1.3, 8), C.chrome],
+  ]);
+  g.userData.shared = true;
+  wheelGeos.set(key, g);
+  return g;
+}
+const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 });
+wheelMat.userData.shared = true;
+
 function buildCar(car) {
-  const b = BODY[car.body] || BODY.wedge;
+  const m = (CAR_MODELS[car.body] || CAR_MODELS.wedge)();
   const g = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color: col(car.color), roughness: 0.45, metalness: 0.25 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x12141a, roughness: 0.3, metalness: 0.4 });
-  const tyre = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.9 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(b.L, b.H, b.W), paint);
-  body.position.y = b.wheelR * 0.6 + b.H / 2;
-  g.add(body);
-  if (b.cab[0]) {
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(b.cab[0], b.cab[1], b.W * 0.8), dark);
-    cab.position.set(b.cab[2], body.position.y + b.H / 2 + b.cab[1] / 2, 0);
-    g.add(cab);
-  } else {
-    // van: dark windscreen band at the front
-    const ws = new THREE.Mesh(new THREE.BoxGeometry(4, b.H * 0.4, b.W * 0.86), dark);
-    ws.position.set(b.L / 2 - 1, body.position.y + b.H * 0.18, 0);
-    g.add(ws);
-  }
-  if (b.wing) {
-    for (const x of [-b.L / 2 - 2, b.L / 2 + 1]) {
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(5, 2.5, 24), paint);
-      wing.position.set(x, x < 0 ? body.position.y + 7 : 4, 0);
-      g.add(wing);
-    }
-  }
-  const wheelGeo = new THREE.CylinderGeometry(b.wheelR, b.wheelR, 5, 14);
-  wheelGeo.rotateX(Math.PI / 2);
-  for (const x of [-b.L * 0.32, b.L * 0.32]) for (const z of [-b.W / 2 - 1, b.W / 2 + 1]) {
-    const w = new THREE.Mesh(wheelGeo, tyre);
-    w.position.set(x, b.wheelR, z);
-    g.add(w);
-  }
+  const paint = new THREE.MeshStandardMaterial({ color: col(car.color), roughness: 0.38, metalness: 0.35 });
+  const trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.45 });
+  g.add(new THREE.Mesh(merge(m.paint), paint));
+  g.add(new THREE.Mesh(mergeC(m.trim), trim));
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  if (m.lights.length) g.add(new THREE.Mesh(mergeC(m.lights), new THREE.MeshBasicMaterial({ vertexColors: true })));
+  // wheels: the fronts sit in a pivot so they can steer
+  const wh = m.wheels, wheels = [], steer = [];
+  for (const front of [false, true]) for (const side of [-1, 1]) {
+    const r = front ? wh.r : (wh.rearR || wh.r), w = front ? wh.w : (wh.rearW || wh.w);
+    const mesh = new THREE.Mesh(wheelGeo(r, w), wheelMat);
+    mesh.castShadow = true;
+    mesh.userData.r = r;
+    const pivot = new THREE.Group();
+    pivot.position.set(front ? wh.front : wh.rear, r, side * wh.track);
+    pivot.add(mesh);
+    g.add(pivot);
+    wheels.push(mesh);
+    if (front) steer.push(pivot);
+  }
   const flame = new THREE.Mesh(new THREE.ConeGeometry(5, 22, 10), new THREE.MeshBasicMaterial({ color: 0xffa31a, transparent: true, opacity: 0.85 }));
   flame.rotation.z = Math.PI / 2;
-  flame.position.set(-b.L / 2 - 11, body.position.y, 0);
+  flame.position.set(m.tail - 10, m.flameY, 0);
   flame.visible = false;
   g.add(flame);
   const shield = new THREE.Mesh(new THREE.SphereGeometry(34, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffd60a, transparent: true, opacity: 0.22, depthWrite: false }));
   shield.position.y = 10;
   shield.visible = false;
   g.add(shield);
-  g.userData = { paint, flame, shield, len: b.L };
+  g.userData = { paint, flame, shield, wheels, steer };
   return g;
 }
 
@@ -743,6 +998,13 @@ export function create(host) {
       const ghost = !!(c.f & F.FINISHED);
       const paint = e.g.userData.paint;
       if (paint.transparent !== ghost) { paint.transparent = ghost; paint.opacity = ghost ? 0.45 : 1; paint.needsUpdate = true; }
+      // wheels roll with the car's speed; the fronts turn into the corner
+      const ud = e.g.userData;
+      for (const w of ud.wheels) w.rotation.z -= ((c.v || 0) * dt) / 1000 / w.userData.r;
+      const yaw = e.pa === undefined || dt <= 0 ? 0 : angLerp(0, c.a - e.pa, 1) / (dt / 1000);
+      e.pa = c.a;
+      e.steer = (e.steer || 0) + (clamp(yaw * 0.22, -0.5, 0.5) - (e.steer || 0)) * Math.min(1, dt / 90);
+      for (const p of ud.steer) p.rotation.y = -e.steer;
       e.g.userData.flame.visible = !!(c.f & F.BOOST);
       if (c.f & F.BOOST) e.g.userData.flame.scale.set(1, 0.8 + Math.random() * 0.5, 1);
       e.g.userData.shield.visible = !!(c.f & F.SHIELD);

@@ -190,11 +190,22 @@
     eng.g.disconnect(); eng.sg.disconnect();
     eng = null;
   }
+  // The recorded loop is one steady note, so the life comes from how it is
+  // played: five gears (revs climb through each gear and drop on the shift),
+  // a brighter, louder tone on the throttle than off it, and the same loop an
+  // octave down underneath for weight.
+  const GEARS = [0, 120, 215, 315, 420, 540];   // px/s where each gear starts; the last is top speed
   function buildSampleEngine() {
     const e = samples.loops.engine;
-    const src = ac.createBufferSource(); src.buffer = e.buf; src.loop = true;
     const g = ac.createGain(); g.gain.value = 0;
-    src.connect(g); g.connect(sfxBus); src.start();
+    const src = ac.createBufferSource(); src.buffer = e.buf; src.loop = true;
+    const tone = ac.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 1200; tone.Q.value = 0.7;
+    src.connect(tone); tone.connect(g);
+    const sub = ac.createBufferSource(); sub.buffer = e.buf; sub.loop = true;
+    const subTone = ac.createBiquadFilter(); subTone.type = 'lowpass'; subTone.frequency.value = 320;
+    const subGain = ac.createGain(); subGain.gain.value = 0.7;
+    sub.connect(subTone); subTone.connect(subGain); subGain.connect(g);
+    g.connect(sfxBus); src.start(); sub.start(0, e.buf.duration / 2);
     let sk, sg = ac.createGain(); sg.gain.value = 0;
     const s = samples.loops.skid;
     if (s) {
@@ -206,16 +217,30 @@
       sk.connect(sf); sf.connect(sg);
     }
     sg.connect(sfxBus); sk.start();
-    return { kind: 'sample', src, g, sg, nodes: [src, sk], gain: e.gain, skidGain: s ? s.gain : 0.07 };
+    return { kind: 'sample', src, sub, tone, g, sg, nodes: [src, sub, sk], gain: e.gain, skidGain: s ? s.gain : 0.07, gear: 0, shiftUntil: 0 };
   }
-  function engine(speed, on, skid) {
+  // throttle: 1 on the gas, 0 coasting, -1 braking (defaults to on the gas)
+  function engine(speed, on, skid, throttle = 1) {
     if (!ac) return;
     if (eng && eng.kind === 'synth' && samples.loops.engine) stopEngine();
     if (!eng && samples.loops.engine) eng = buildSampleEngine();
     if (eng && eng.kind === 'sample') {
       const t = ac.currentTime;
-      eng.src.playbackRate.setTargetAtTime(Math.min(2, Math.max(0.6, 0.62 + speed / 640)), t, 0.06);
-      eng.g.gain.setTargetAtTime(on ? eng.gain * (0.55 + Math.min(0.45, speed / 900)) : 0, t, 0.08);
+      const top = GEARS.length - 2;
+      let gear = eng.gear;
+      while (gear < top && speed > GEARS[gear + 1]) gear++;
+      while (gear > 0 && speed < GEARS[gear] - 30) gear--;
+      if (gear !== eng.gear) { if (gear > eng.gear && on) eng.shiftUntil = t + 0.11; eng.gear = gear; }
+      // 0..1 through the gear; past top speed (a boost) it keeps climbing
+      const revs = Math.max(0, Math.min(1.45, (speed - GEARS[gear]) / (GEARS[gear + 1] - GEARS[gear])));
+      const rate = (gear === 0 ? 0.6 : 0.8) + (gear === 0 ? 0.6 : 0.4) * revs + gear * 0.03;
+      const shifting = t < eng.shiftUntil;
+      const gas = throttle > 0 && !shifting;
+      eng.src.playbackRate.setTargetAtTime(rate, t, 0.07);
+      eng.sub.playbackRate.setTargetAtTime(rate / 2, t, 0.07);
+      eng.tone.frequency.setTargetAtTime(gas ? 2400 + 3600 * Math.min(1, revs) : 900 + 500 * Math.min(1, revs), t, gas ? 0.05 : 0.12);
+      const level = shifting ? 0.4 : gas ? 0.72 + 0.28 * Math.min(1, revs) : 0.5;
+      eng.g.gain.setTargetAtTime(on ? eng.gain * level : 0, t, shifting ? 0.02 : 0.08);
       eng.sg.gain.setTargetAtTime(on ? Math.min(1, skid || 0) * eng.skidGain : 0, t, 0.05);
       return;
     }
@@ -325,10 +350,27 @@
       SFX[name](1, name === 'honk' ? 1 : undefined);
     }
   }
+  // For the sound-check page: the engine as it sounds in a race. Pulls away
+  // through the gears, lifts off, coasts and brakes, about ten seconds.
+  let demoTimer = null;
+  function demoDrive() {
+    if (!ensure()) return;
+    unlock();
+    clearInterval(demoTimer);
+    const t0 = performance.now();
+    let v = 0;
+    demoTimer = setInterval(() => {
+      const t = (performance.now() - t0) / 1000;
+      const gas = t < 6.5 ? 1 : t < 8 ? 0 : -1;
+      v = Math.max(0, Math.min(520, v + (gas > 0 ? (520 - v) * 0.004 + 0.6 : gas === 0 ? -0.9 : -5)));
+      engine(v, t < 10, 0, gas);
+      if (t >= 10.3) { clearInterval(demoTimer); demoTimer = null; }
+    }, 16);
+  }
   const loaded = () => ({ sfx: Object.keys(samples.sfx), loops: Object.keys(samples.loops), music: !!samples.music });
 
   RT.Audio = {
-    unlock, sfx, engine, music, cycleMode, preview, loaded,
+    unlock, sfx, engine, music, cycleMode, preview, loaded, demoDrive,
     names: () => Object.keys(SFX),
     get mode() { return mode; },
     icon: () => (mode === 2 ? '🔊' : mode === 1 ? '🔈' : '🔇'),

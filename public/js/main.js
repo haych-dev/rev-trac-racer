@@ -959,7 +959,7 @@
 
     // engine + tyre noise follow my car
     const driving = !!me && racing && !(me.f & (F.OUT | F.FINISHED));
-    A.engine(me ? me.v : 0, driving, me && (me.d >= 1 || (me.f & F.SPIN)) ? 1 : 0);
+    A.engine(me ? me.v : 0, driving, me && (me.d >= 1 || (me.f & F.SPIN)) ? 1 : 0, input.u ? 1 : input.d ? -1 : 0);
 
     if (now < race.hudAt) return;
     race.hudAt = now + 90;
