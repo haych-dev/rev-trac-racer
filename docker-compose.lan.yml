@@ -1,0 +1,36 @@
+# Rev-Trac Racer v2 on an internal office server, at http://<lan-host>:3010.
+# Replaced the August v1 there on 2026-12-02. Plain HTTP on the LAN, no proxy
+# in front, so neither RTR_COOKIE_SECURE nor RTR_TRUST_PROXY is set: a Secure
+# cookie would never come back over HTTP, and with no proxy X-Forwarded-For is
+# whatever the client says it is.
+#
+# Ship the committed HEAD into its own folder on the box (git archive), then:
+#   docker compose -f docker-compose.lan.yml build
+#   docker compose -f docker-compose.lan.yml up -d
+#
+# Data lives in the external volume rev-trac-racer-v2-data. It was seeded from
+# v1's store.json (same rtr_pid cookie, signing secret and profile shape), so
+# drivers kept their names. v1's own volume, rev-trac-racer_rtr-data, is left
+# as it was, along with v1's source folder, for rollback:
+#   docker compose -f docker-compose.lan.yml down      # never -v
+#   cd <v1 folder> && docker compose up -d racer
+#
+# One instance only: rooms and races live in this process's memory.
+name: rev-trac-racer-v2
+
+services:
+  racer:
+    build: .
+    container_name: rev-trac-racer
+    mem_limit: 256m
+    memswap_limit: 256m
+    ports:
+      - "3010:3000"
+    volumes:
+      - racer-data:/app/data   # driver profiles + hall of fame
+    restart: unless-stopped
+
+volumes:
+  racer-data:
+    external: true
+    name: rev-trac-racer-v2-data

@@ -272,4 +272,13 @@ hostname, point that name's A record at 145.79.11.91 first, then change the
 `Host(...)` rule in `docker-compose.vps.yml` and redeploy (Traefik needs the
 name to resolve before it can issue the certificate).
 
+### The internal office server
+
+`docker-compose.lan.yml` runs the same image on an internal server over plain
+HTTP (port 3010), with no proxy in front, so it sets neither
+`RTR_TRUST_PROXY` nor `RTR_COOKIE_SECURE`. Its data volume is external
+(`rev-trac-racer-v2-data`) and was seeded from the v1 game's `store.json`:
+same `rtr_pid` cookie, signing secret and profile shape, so existing drivers
+kept their names. The file's header has the build, run and rollback commands.
+
 To try the container locally: `docker build -t rev-trac-racer . && docker run --rm -p 3000:3000 rev-trac-racer`.

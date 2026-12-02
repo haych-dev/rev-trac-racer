@@ -7,3 +7,4 @@ README.md
 deploy.sh
 docker-compose.vps.yml
 npm-debug.log*
+docker-compose.lan.yml
