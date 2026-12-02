@@ -1,0 +1,146 @@
+{
+  "sfx": {
+    "boost": {
+      "file": "boost.mp3",
+      "level": 0.5
+    },
+    "click": {
+      "file": "click.mp3",
+      "level": 0.18
+    },
+    "count": {
+      "file": "count.mp3",
+      "level": 0.35
+    },
+    "go": {
+      "file": "go.mp3",
+      "level": 0.45
+    },
+    "pickup": {
+      "file": "pickup.mp3",
+      "level": 0.35
+    },
+    "pad": {
+      "file": "pad.mp3",
+      "level": 0.35
+    },
+    "mini1": {
+      "file": "mini1.mp3",
+      "level": 0.3
+    },
+    "mini2": {
+      "file": "mini2.mp3",
+      "level": 0.38
+    },
+    "spin": {
+      "file": "spin.mp3",
+      "level": 0.45
+    },
+    "bump": {
+      "file": "bump.mp3",
+      "level": 0.4
+    },
+    "lock": {
+      "file": "lock.mp3",
+      "level": 0.4
+    },
+    "shield": {
+      "file": "shield.mp3",
+      "level": 0.38
+    },
+    "oops": {
+      "file": "oops.mp3",
+      "level": 0.45
+    },
+    "missile": {
+      "file": "missile.mp3",
+      "level": 0.42
+    },
+    "boom": {
+      "file": "boom.mp3",
+      "level": 0.6
+    },
+    "swap": {
+      "file": "swap.mp3",
+      "level": 0.38
+    },
+    "freeze": {
+      "file": "freeze.mp3",
+      "level": 0.4
+    },
+    "ink": {
+      "file": "ink.mp3",
+      "level": 0.42
+    },
+    "giant": {
+      "file": "giant.mp3",
+      "level": 0.45
+    },
+    "auto": {
+      "file": "auto.mp3",
+      "level": 0.35
+    },
+    "cab": {
+      "file": "cab.mp3",
+      "level": 0.35
+    },
+    "oil": {
+      "file": "oil.mp3",
+      "level": 0.38
+    },
+    "block": {
+      "file": "block.mp3",
+      "level": 0.38
+    },
+    "lap": {
+      "file": "lap.mp3",
+      "level": 0.35
+    },
+    "best": {
+      "file": "best.mp3",
+      "level": 0.4
+    },
+    "final": {
+      "file": "final.mp3",
+      "level": 0.4
+    },
+    "finish": {
+      "file": "finish.mp3",
+      "level": 0.45
+    },
+    "elim": {
+      "file": "elim.mp3",
+      "level": 0.5
+    },
+    "chaos": {
+      "file": "chaos.mp3",
+      "level": 0.42
+    },
+    "honk": {
+      "file": "honk.mp3",
+      "level": 0.38
+    },
+    "reset": {
+      "file": "reset.mp3",
+      "level": 0.32
+    },
+    "record": {
+      "file": "record.mp3",
+      "level": 0.45
+    }
+  },
+  "loops": {
+    "engine": {
+      "file": "engine.mp3",
+      "level": 0.18
+    },
+    "skid": {
+      "file": "skid.mp3",
+      "level": 0.25
+    }
+  },
+  "music": {
+    "file": "music.mp3",
+    "level": 0.35
+  }
+}
