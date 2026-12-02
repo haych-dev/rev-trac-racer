@@ -184,11 +184,11 @@ sockets per IP, 200 rooms, 16 KB per socket message and 4 KB per JSON body.
 | Merge Conflict | the void | ●●●●● A figure-8 with a live crossing |
 | End-to-End | parkland | ●●●●○ The long one: about four times a classic lap (~45 s) |
 
-**3D view:** press `V` in a race to switch to a three.js view with
-a chase camera behind your car (and back). It draws the same race from the
-same data, so nothing about the simulation changes; your choice is remembered.
-three.js (MIT, `public/vendor/`) is only downloaded the first time someone
-presses `V`. Every track has it: each theme's scenery (trees, cacti, palms,
+**3D view:** races are drawn in 3D by default, with three.js and a chase
+camera behind your car; press `V` in a race to switch to the flat 2D view (and
+back). Both draw the same race from the same data, so nothing about the
+simulation changes; your choice is remembered. three.js (MIT, `public/vendor/`)
+loads at start-up, and if the browser has no WebGL the game stays in 2D. Every track has it: each theme's scenery (trees, cacti, palms,
 parasols, neon buildings, street lamps, lava pools, snowmen, server racks,
 crystals, stars) has a 3D model in `public/js/render3d.js`, placed exactly
 where the 2D view draws it.

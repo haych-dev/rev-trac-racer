@@ -3,13 +3,16 @@
   'use strict';
   const RT = window.RT;
   const A = RT.Audio;
-  // Two renderers: the 2D one (js/render.js) and a 3D one
-  // (js/render3d.js, three.js), switched with V in a race and remembered.
-  // The 3D one is only downloaded the first time someone asks for it. R sends
-  // every call to whichever is active, so the rest of this file is unchanged.
+  // Two renderers: the 3D one (js/render3d.js, three.js), used by default,
+  // and the 2D one (js/render.js), switched with V in a race and remembered.
+  // The 3D one is downloaded at start-up; if WebGL fails the game stays in 2D.
+  // R sends every call to whichever is active, so the rest of this file is
+  // unchanged. The key is new: choices saved under the old 'rtr-view' key were
+  // made while 3D was an opt-in prototype, so everyone starts in 3D once.
   const R2D = RT.Render;
-  let R3 = null, want3D = false, loading3D = null;
-  try { want3D = localStorage.getItem('rtr-view') === '3d'; } catch { /* private mode */ }
+  const VIEW_KEY = 'rtr-view-default3d';
+  let R3 = null, want3D = true, loading3D = null;
+  try { want3D = localStorage.getItem(VIEW_KEY) !== '2d'; } catch { /* private mode */ }
   const active = () => (want3D && R3 ? R3 : R2D);
   const R = {
     init: (cv) => R2D.init(cv),
@@ -27,7 +30,7 @@
   }
   function setView3D(on) {
     want3D = on;
-    try { localStorage.setItem('rtr-view', on ? '3d' : '2d'); } catch { /* private mode */ }
+    try { localStorage.setItem(VIEW_KEY, on ? '3d' : '2d'); } catch { /* private mode */ }
     if (on && !R3 && !loading3D) {
       loading3D = import('./render3d.js')
         .then((m) => { R3 = m.create($('stage-inner')); applyView(); })
