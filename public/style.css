@@ -152,8 +152,21 @@ kbd {
   display: block; width: 100%; height: auto; aspect-ratio: 16 / 10;
   border-radius: var(--radius-card); background: var(--color-canvas); box-shadow: var(--shadow-card);
 }
-.track__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2xs) var(--space-sm); margin-top: var(--space-xs); }
-.track__name { min-width: 0; font-size: var(--text-sm); line-height: 1.4; color: var(--color-muted); }
+/* The buttons must not move as the tracks cycle, or "Next track" slides out
+   from under the pointer: they sit first on narrow screens and stay pinned to
+   the top right on wide ones, and the text is a fixed three lines tall so the
+   longest description changes nothing around it. */
+.track__bar { display: flex; flex-direction: column; gap: var(--space-2xs); margin-top: var(--space-xs); }
+.track__name {
+  min-width: 0; height: 4.2em; font-size: var(--text-sm); line-height: 1.4; color: var(--color-muted);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+}
+.track__actions { order: -1; flex-shrink: 0; }
+@media (min-width: 30rem) {
+  .track__bar { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: var(--space-sm); }
+  .track__name { flex: 1; }
+  .track__actions { order: 0; }
+}
 .track__name b { color: var(--color-ink); font-weight: 700; margin-right: var(--space-3xs); }
 .track__actions { display: flex; gap: var(--space-2xs); }
 .track__actions .btn { min-height: var(--control-h); }
