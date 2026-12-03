@@ -293,6 +293,45 @@
       shadow(c, r);
       disc(c, 0, 0, r, '#1d5637'); disc(c, 0, 0, r * 0.7, '#2a7549'); disc(c, -r * 0.1, -r * 0.1, r * 0.4, '#f4f8fb');
     },
+    xmastree(c, o) {
+      const r = 18 * o.s;
+      shadow(c, r);
+      // eight-pointed layers of branches seen from above
+      const layer = (rad, col, turn) => {
+        const pts = [];
+        for (let i = 0; i < 16; i++) { const a = turn + (i / 16) * TAU; const k = i % 2 ? 0.72 : 1; pts.push([Math.cos(a) * rad * k, Math.sin(a) * rad * k]); }
+        c.fillStyle = col; poly(c, pts); c.fill();
+      };
+      layer(r, '#1b5e34', o.r * TAU); layer(r * 0.72, '#24773f', o.r * TAU + 0.2); layer(r * 0.45, '#2f8f4d', o.r * TAU + 0.4);
+      const cols = ['#e63946', '#ffd60a', '#3a86ff', '#ff5da2', '#ffd60a'];
+      for (let i = 0; i < 5; i++) { const a = o.r * 9 + i * 1.257; disc(c, Math.cos(a) * r * 0.66, Math.sin(a) * r * 0.66, 2.4 * o.s, cols[i]); }
+      disc(c, 0, 0, 3.4 * o.s, '#ffd60a');
+    },
+    present(c, o) {
+      const w = 15 * o.s;
+      const cols = ['#e63946', '#2a9d8f', '#3a86ff', '#9d4edd', '#f4832b'];
+      c.save(); c.rotate(o.r * TAU);
+      c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(-w / 2 + 3, -w / 2 + 4, w, w);
+      c.fillStyle = cols[Math.floor(o.r * 997) % cols.length]; c.fillRect(-w / 2, -w / 2, w, w);
+      c.fillStyle = '#ffd60a'; c.fillRect(-w / 2, -1.6 * o.s, w, 3.2 * o.s); c.fillRect(-1.6 * o.s, -w / 2, 3.2 * o.s, w);
+      disc(c, 0, 0, 3 * o.s, '#ffe680');
+      c.restore();
+    },
+    candycane(c, o) {
+      c.save(); c.rotate(o.r * TAU);
+      c.lineCap = 'round'; c.lineWidth = 4.5 * o.s;
+      c.beginPath(); c.moveTo(0, 14 * o.s); c.lineTo(0, -6 * o.s); c.arc(6 * o.s, -6 * o.s, 6 * o.s, Math.PI, 0); c.lineTo(12 * o.s, -2 * o.s);
+      c.strokeStyle = 'rgba(0,0,0,0.2)'; c.save(); c.translate(2, 3); c.stroke(); c.restore();
+      c.strokeStyle = '#ffffff'; c.stroke();
+      c.setLineDash([3.5 * o.s, 3.5 * o.s]); c.strokeStyle = '#d62839'; c.stroke();
+      c.restore();
+    },
+    bigstar(c, o) {
+      const r = 30 * o.s, pts = [];
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i / 10) * TAU; const k = i % 2 ? 0.45 : 1; pts.push([Math.cos(a) * r * k, Math.sin(a) * r * k]); }
+      c.save(); c.translate(4, 6); c.fillStyle = 'rgba(0,0,0,0.2)'; poly(c, pts); c.fill(); c.restore();
+      c.fillStyle = '#ffd60a'; c.strokeStyle = '#c99700'; c.lineWidth = 3; poly(c, pts); c.fill(); c.stroke();
+    },
     snowman(c, o) {
       shadow(c, 12 * o.s);
       disc(c, 0, 2 * o.s, 11 * o.s, '#ffffff'); disc(c, -1 * o.s, -8 * o.s, 7 * o.s, '#ffffff');
@@ -340,6 +379,11 @@
     items = [];
     const rng = mulberry32(555 + map.id * 31);
     const kinds = THEMES[map.theme].scenery;
+    // the Christmas tree track gets a star at the top of the tree
+    if (map.theme === 'christmas') {
+      const top = map.pts.reduce((a, p) => (p[1] < a[1] ? p : a));
+      items.push({ x: top[0], y: top[1] + map.halfWidth + 120, s: 2.4, kind: 'bigstar', r: 0 });
+    }
     const lg = map.logo, lh = lg.w * 0.262;
     const MW = map.world.w, MH = map.world.h;
     // density is per unit of area, so a bigger world gets proportionally more

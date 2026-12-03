@@ -20,7 +20,7 @@
   // race, without the corners turning into car parks.
   const DESIGN = { w: 1600, h: 1000 };
   const SCALE = 1.4;
-  const WIDTH_SCALE = 1.2;
+  const WIDTH_SCALE = 1.32;   // 1.2 until 2026-12-03, when the roads got ~10% wider
   const WORLD = { w: DESIGN.w * SCALE, h: DESIGN.h * SCALE };
   const ITEM_ROW_FRACS = [0.09, 0.21, 0.33, 0.45, 0.57, 0.69, 0.81, 0.93];
 
@@ -96,6 +96,23 @@
       pts.push([cx + a * Math.cos(t), cy + b * Math.sin(2 * t)]);
     }
     return pts;
+  }
+
+  // Christmas tree outline: the right half is authored, the left half is its
+  // mirror image travelled the other way.
+  function xmasTree() {
+    const right = [
+      [995, 885], [1010, 830], [1035, 785],                  // up the trunk
+      [1125, 765], [1420, 762],                              // bottom branch, out
+      [1505, 742], [1525, 677], [1480, 622], [1400, 607],    // tip hairpin
+      [1100, 555],                                           // back in, rising
+      [1025, 535], [1000, 480], [1030, 430], [1100, 415],    // notch hairpin
+      [1280, 415],                                           // top branch, out
+      [1350, 395], [1370, 335], [1330, 285], [1250, 270],    // tip hairpin
+      [1000, 170], [880, 105],                               // up to the star
+    ];
+    const left = right.slice().reverse().map(([x, y]) => [1600 - x, y]);
+    return [[650, 905], [950, 905], ...right, [800, 75], ...left];
   }
 
   // ---- path geometry -------------------------------------------------------
@@ -251,6 +268,7 @@
     datacenter: { ground: '#222933', ground2: '#1c222b', track: '#3a4252', kerbA: '#57cc3f', kerbB: '#141920', scenery: ['rack', 'rack', 'crate'], dark: true, grid: true },
     autumn:     { ground: '#8f7a3a', ground2: '#857034', track: '#403c3a', kerbA: '#b3541e', kerbB: '#f1e3c6', scenery: ['treeOrange', 'treeRed', 'bush', 'treeYellow'] },
     parkland:   { ground: '#4a8a3d', ground2: '#438036', track: '#3b404a', kerbA: '#e0353d', kerbB: '#f4f5f7', scenery: ['tree', 'pine', 'bush', 'tree', 'rock', 'tyres'] },
+    christmas:  { ground: '#eef4fa', ground2: '#e3edf6', track: '#4a5262', kerbA: '#d62839', kerbB: '#ffffff', scenery: ['xmastree', 'xmastree', 'present', 'candycane', 'snowman', 'present', 'xmastree'] },
     void:       { ground: '#1a1030', ground2: '#150c27', track: '#2c2542', kerbA: '#b14dff', kerbB: '#22d3ee', scenery: ['crystal', 'crystal', 'star'], dark: true },
   };
 
@@ -396,6 +414,16 @@
         [370, 370], [380, 460], [290, 530],         // esses
         [280, 640], [230, 790], [310, 890],         // down to the last corner
       ], 3),
+    },
+    {
+      // A Christmas tree: up the trunk, out and back along two tiers (a
+      // hairpin at each tip and each notch), over the top, down the other
+      // side. Drawn at scale 2.2 so the hairpins have room between them.
+      id: 10, name: 'Code Freeze', theme: 'christmas', stars: 3, halfWidth: 76, pads: 4, oil: 2,
+      scale: 2.2,
+      desc: 'A Christmas tree with a hairpin on every branch. Nothing ships till January.',
+      logo: { x: 800, y: 655, w: 360 },
+      pts: chaikin(xmasTree(), 3),
     },
   ];
 

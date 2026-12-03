@@ -25,6 +25,7 @@ const KERB = 8, RAIL_IN = 8, RAIL_OUT = 14, RAIL_H = 20;
 const SKY = {
   dark: 0x0b1020, day: 0x9fd0f0, snow: 0xcfe3f2, desert: 0xf0d9a8, autumn: 0xd8c39a,
   beach: 0xa8dcf5, night: 0x0b1020, lava: 0x240c08, datacenter: 0x0a0e15, void: 0x0c0620,
+  christmas: 0xc9dcee,
 };
 const skyFor = (name, theme) => SKY[name] ?? (theme.dark ? SKY.dark : SKY.day);
 
@@ -581,6 +582,52 @@ function sceneryMeshes(items, themeName) {
       add('lava', G('lava', () => at(new THREE.CircleGeometry(17, 16).rotateX(-Math.PI / 2), 0, 3.2, 0)), M(0xff6a00, { emissive: 0xff5a00, emissiveIntensity: 1.3, flatShading: false }), o, 0, 1, { shadow: false });
       add('lavahot', G('lavahot', () => at(new THREE.CircleGeometry(8, 12).rotateX(-Math.PI / 2), -2, 3.4, -2)), M(0xffd60a, { emissive: 0xffb000, emissiveIntensity: 1.4 }), o, 0, 1, { shadow: false });
       glow(o, 0xff7800, 46 * o.s, 1);
+    } else if (k === 'xmastree') {
+      add('trunk', trunk(), bark, o, -18, 0.6);
+      add('xtree', G('xtree', () => merge([
+        at(new THREE.ConeGeometry(25, 30, 9), 0, 22, 0),
+        at(new THREE.ConeGeometry(19, 26, 9), 0, 40, 0),
+        at(new THREE.ConeGeometry(12, 22, 9), 0, 56, 0),
+      ])), M(0x1d6b3b), o, 0);
+      // baubles sit on the surface of each layer; the cone radius at height
+      // y is base * (apex - y) / height
+      const ring = (cy, h, base, y, n, a0) => {
+        const rad = base * ((cy + h / 2) - y) / h + 1.2;
+        const out = [];
+        for (let i = 0; i < n; i++) { const a = a0 + (i / n) * TAU; out.push(at(new THREE.SphereGeometry(2.3, 8, 6), Math.cos(a) * rad, y, Math.sin(a) * rad)); }
+        return out;
+      };
+      add('bauble-red', G('bauble-red', () => merge([...ring(22, 30, 25, 11, 5, 0), ...ring(40, 26, 19, 31, 4, 0.6), ...ring(56, 22, 12, 49, 3, 0.3)])),
+        M(0xe63946, { emissive: 0xe63946, emissiveIntensity: 0.35, roughness: 0.3, metalness: 0.4, flatShading: false }), o, 0, 1, { shadow: false });
+      add('bauble-gold', G('bauble-gold', () => merge([...ring(22, 30, 25, 15, 5, 0.6), ...ring(40, 26, 19, 35, 4, 0)])),
+        M(0xffc400, { emissive: 0xffb000, emissiveIntensity: 0.45, roughness: 0.3, metalness: 0.5, flatShading: false }), o, 0, 1, { shadow: false });
+      add('xstar', G('xstar', () => at(new THREE.OctahedronGeometry(4.5, 0), 0, 70, 0)), M(0xffd60a, { emissive: 0xffd60a, emissiveIntensity: 1.3 }), o, 0, 1, { shadow: false });
+    } else if (k === 'present') {
+      const cols = [0xe63946, 0x2a9d8f, 0x3a86ff, 0x9d4edd, 0xf4832b];
+      add('present', G('present', () => at(new THREE.BoxGeometry(16, 12, 16), 0, 6, 0)), M(0xffffff, { roughness: 0.6 }), o, 0, 1, { color: new THREE.Color(cols[Math.floor(o.r * 997) % cols.length]) });
+      add('ribbon', G('ribbon', () => merge([
+        at(new THREE.BoxGeometry(16.6, 12.6, 3), 0, 6, 0),
+        at(new THREE.BoxGeometry(3, 12.6, 16.6), 0, 6, 0),
+        at(new THREE.TorusGeometry(2.4, 0.9, 5, 10).rotateY(Math.PI / 4), -2.2, 14, 0),
+        at(new THREE.TorusGeometry(2.4, 0.9, 5, 10).rotateY(Math.PI / 4), 2.2, 14, 0),
+      ])), M(0xffd60a, { roughness: 0.4, metalness: 0.3 }), o, 0);
+    } else if (k === 'candycane') {
+      // a striped stem and a hook; stripes alternate between two meshes
+      const seg = (i) => at(new THREE.CylinderGeometry(1.9, 1.9, 6, 8), 0, 3 + i * 6, 0);
+      const hook = (from, to) => at(new THREE.TorusGeometry(6, 1.9, 6, 6, (to - from)).rotateZ(from), 6, 36, 0);
+      add('cane-red', G('cane-red', () => merge([seg(0), seg(2), seg(4), hook(0, Math.PI / 3), hook((2 * Math.PI) / 3, Math.PI)])), M(0xd62839, { roughness: 0.35, flatShading: false }), o, 0);
+      add('cane-white', G('cane-white', () => merge([seg(1), seg(3), seg(5), hook(Math.PI / 3, (2 * Math.PI) / 3), at(new THREE.CylinderGeometry(1.9, 1.9, 6, 8), 12, 33, 0)])), M(0xffffff, { roughness: 0.35, flatShading: false }), o, 0);
+    } else if (k === 'bigstar') {
+      add('bigstar', G('bigstar', () => {
+        const sh = new THREE.Shape();
+        for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + (i / 10) * TAU; const k2 = i % 2 ? 11 : 25; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * k2, Math.sin(a) * k2); }
+        sh.closePath();
+        const g = new THREE.ExtrudeGeometry(sh, { depth: 6, bevelEnabled: true, bevelSize: 1.5, bevelThickness: 1.5, bevelSegments: 1 });
+        g.deleteAttribute('uv');
+        return at(g, 0, 46, -3);
+      }), M(0xffd60a, { emissive: 0xffc400, emissiveIntensity: 0.9, metalness: 0.3, roughness: 0.3 }), o, 0);
+      add('starpole', G('starpole', () => at(new THREE.CylinderGeometry(1.5, 2, 24, 6), 0, 12, 0)), M(0x8a6a2b), o, 0);
+      glow(o, 0xffd60a, 70 * o.s, 1);
     } else if (k === 'snowman') {
       add('snowman', G('snowman', () => merge([
         at(new THREE.IcosahedronGeometry(12, 1), 0, 11, 0),

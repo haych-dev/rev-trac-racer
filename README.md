@@ -183,6 +183,7 @@ sockets per IP, 200 rooms, 16 KB per socket message and 4 KB per JSON body.
 | Double Downtime | datacenter | ●●●●● Two opposing hairpin fingers |
 | Merge Conflict | the void | ●●●●● A figure-8 with a live crossing |
 | End-to-End | parkland | ●●●●○ The long one: about four times a classic lap (~45 s) |
+| Code Freeze | christmas | ●●●○○ A Christmas tree with a hairpin on every branch (~30 s laps) |
 
 **Phones and tablets:** touch devices get on-screen controls: a joystick
 (up to accelerate, down to brake, left and right to steer) plus Drift,
