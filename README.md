@@ -191,14 +191,13 @@ powerup, horn and reset buttons. Racing
 is landscape only; "Add to Home Screen" opens the game without browser bars.
 Add `?touch=1` to try the touch layout on a desktop.
 
-**3D view:** races are drawn in 3D by default, with three.js and a chase
-camera behind your car; press `V` in a race to switch to the flat 2D view (and
-back). Both draw the same race from the same data, so nothing about the
-simulation changes; your choice is remembered. three.js (MIT, `public/vendor/`)
-loads at start-up, and if the browser has no WebGL the game stays in 2D. Every track has it: each theme's scenery (trees, cacti, palms,
-parasols, neon buildings, street lamps, lava pools, snowmen, server racks,
-crystals, stars) has a 3D model in `public/js/render3d.js`, placed exactly
-where the 2D view draws it.
+**3D:** races are drawn in 3D with three.js (MIT, `public/vendor/`, loaded at
+start-up) and a chase camera behind your car. There is no 2D race view any
+more: `public/js/render.js` still draws the lobby's track and car previews and
+places the scenery, and stands in for the race only if the browser has no
+WebGL. Every theme's scenery (trees, cacti, palms, parasols, neon buildings,
+street lamps, lava pools, snowmen, server racks, crystals, stars, Christmas
+trees, presents, candy canes) has a 3D model in `public/js/render3d.js`.
 
 The camera follows your car, with a minimap of the whole circuit in the
 corner. During the countdown it shows the whole track, then zooms onto your

@@ -3,17 +3,14 @@
   'use strict';
   const RT = window.RT;
   const A = RT.Audio;
-  // Two renderers: the 3D one (js/render3d.js, three.js), used by default,
-  // and the 2D one (js/render.js), switched with V in a race and remembered.
-  // The 3D one is downloaded at start-up; if WebGL fails the game stays in 2D.
-  // R sends every call to whichever is active, so the rest of this file is
-  // unchanged. The key is new: choices saved under the old 'rtr-view' key were
-  // made while 3D was an opt-in prototype, so everyone starts in 3D once.
+  // Races are drawn in 3D (js/render3d.js, three.js), loaded at start-up.
+  // The 2D renderer (js/render.js) still draws the lobby's track and car
+  // previews, places the scenery, and stands in for the race only until the
+  // 3D one has loaded, or for good if the device has no WebGL. R sends every
+  // call to whichever is active, so the rest of this file is unchanged.
   const R2D = RT.Render;
-  const VIEW_KEY = 'rtr-view-default3d';
-  let R3 = null, want3D = true, loading3D = null;
-  try { want3D = localStorage.getItem(VIEW_KEY) !== '2d'; } catch { /* private mode */ }
-  const active = () => (want3D && R3 ? R3 : R2D);
+  let R3 = null;
+  const active = () => (R3 ? R3 : R2D);
   const R = {
     init: (cv) => R2D.init(cv),
     resize: () => { R2D.resize(); if (R3) R3.resize(); },
@@ -23,20 +20,14 @@
     drawMapPreview: R2D.drawMapPreview,
     fx: new Proxy({}, { get: (_, k) => (...args) => active().fx[k](...args) }),
   };
-  function applyView() {
-    const on = want3D && !!R3;
-    $('game-canvas').style.visibility = on ? 'hidden' : '';
-    if (R3) R3.show(on);
-  }
-  function setView3D(on) {
-    want3D = on;
-    try { localStorage.setItem(VIEW_KEY, on ? '3d' : '2d'); } catch { /* private mode */ }
-    if (on && !R3 && !loading3D) {
-      loading3D = import('./render3d.js')
-        .then((m) => { R3 = m.create($('stage-inner')); applyView(); })
-        .catch((err) => { console.error('[3d] could not load:', err); want3D = false; loading3D = null; applyView(); });
-    }
-    applyView();
+  function load3D() {
+    import('./render3d.js')
+      .then((m) => {
+        R3 = m.create($('stage-inner'));
+        $('game-canvas').style.visibility = 'hidden';
+        R3.show(true);
+      })
+      .catch((err) => { console.error('[3d] could not load, staying in 2D:', err); });
   }
   const { MAPS } = RTMaps;
   const { CARS, BODIES, statsFor } = RTCars;
@@ -112,7 +103,7 @@
   }
 
   R.init($('game-canvas'));
-  if (want3D) setView3D(true);
+  load3D();
   window.addEventListener('resize', () => R.resize());
   socket.on('connect', () => { myId = socket.id; });
 
@@ -1178,7 +1169,6 @@
     if (e.code === 'KeyM') { A.unlock(); A.cycleMode(); refreshSoundButton(); return; }
     if (screen !== 'game') return;
     if (e.code === 'Escape') { e.preventDefault(); exitRace(); return; }
-    if (e.code === 'KeyV') { if (!e.repeat) setView3D(!want3D); return; }
     if (!inRace()) return;
     A.unlock();
     if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) socket.emit('useItem'); return; }
