@@ -184,8 +184,9 @@ sockets per IP, 200 rooms, 16 KB per socket message and 4 KB per JSON body.
 | Merge Conflict | the void | ●●●●● A figure-8 with a live crossing |
 | End-to-End | parkland | ●●●●○ The long one: about four times a classic lap (~45 s) |
 
-**Phones and tablets:** touch devices get on-screen controls (steering pad,
-Drift, Brake, powerup, horn, reset) and the car accelerates by itself. Racing
+**Phones and tablets:** touch devices get on-screen controls: a joystick
+(up to accelerate, down to brake, left and right to steer) plus Drift,
+powerup, horn and reset buttons. Racing
 is landscape only; "Add to Home Screen" opens the game without browser bars.
 Add `?touch=1` to try the touch layout on a desktop.
 

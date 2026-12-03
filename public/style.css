@@ -490,23 +490,37 @@ html.touch #screen-game {
 }
 html.touch #touch { display: block; position: absolute; inset: 0; pointer-events: none; z-index: 4; }
 #touch > * { position: absolute; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }
-#t-steer { left: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 188px; height: 88px; display: flex; gap: 10px; }
-#t-steer span, .t-btn {
+/* joystick: the knob follows the thumb inside the ring */
+#t-stick {
+  left: 18px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 140px; height: 140px; border-radius: 50%;
+  background: rgba(11, 16, 32, .32); border: 2px solid rgba(255, 255, 255, .6);
+}
+.t-arrow { position: absolute; color: rgba(255, 255, 255, .55); font-size: 14px; line-height: 1; pointer-events: none; transition: color 80ms; }
+.t-arrow.on { color: #ffd60a; }
+.t-up { top: 8px; left: 50%; transform: translateX(-50%); }
+.t-down { bottom: 8px; left: 50%; transform: translateX(-50%); }
+.t-left { left: 9px; top: 50%; transform: translateY(-50%); }
+.t-right { right: 9px; top: 50%; transform: translateY(-50%); }
+#t-knob {
+  position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%;
+  background: rgba(255, 255, 255, .85); border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+  pointer-events: none; will-change: transform;
+}
+#t-stick.active #t-knob { background: #ffd60a; }
+.t-btn {
   display: grid; place-items: center; color: #fff; font: inherit; font-weight: 800;
   background: rgba(11, 16, 32, .38); border: 2px solid rgba(255, 255, 255, .7);
   text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
 }
-#t-steer span { flex: 1; border-radius: 20px; font-size: 30px; }
 .t-btn { width: 70px; height: 70px; border-radius: 50%; font-size: 13px; letter-spacing: .3px; cursor: pointer; }
 .t-btn.t-small { width: 46px; height: 46px; font-size: 20px; }
-#t-steer span.on, .t-btn.on { background: rgba(255, 214, 10, .6); border-color: #fff; }
+.t-btn.on { background: rgba(255, 214, 10, .6); border-color: #fff; }
 #t-drift { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 96px; height: 96px; font-size: 16px; }
-#t-brake { right: 122px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
 #t-item { right: 27px; bottom: calc(122px + env(safe-area-inset-bottom, 0px)); font-size: 28px; }
 #t-item.has { background: rgba(255, 214, 10, .75); border-color: #fff; animation: pulse .7s ease-in-out infinite alternate; }
-#t-horn { right: 122px; bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
-#t-reset { left: 14px; bottom: calc(114px + env(safe-area-inset-bottom, 0px)); }
-html.touch #hud-status { bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
+#t-horn { right: 124px; bottom: calc(30px + env(safe-area-inset-bottom, 0px)); }
+#t-reset { left: 18px; bottom: calc(166px + env(safe-area-inset-bottom, 0px)); }
+html.touch #hud-status { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
 html.touch #hud-item-pill { cursor: pointer; }
 
 @media (max-height: 540px) {

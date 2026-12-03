@@ -960,8 +960,6 @@
 
     // engine + tyre noise follow my car
     const driving = !!me && racing && !(me.f & (F.OUT | F.FINISHED));
-    // touch: the gas is held for you unless you brake
-    if (touchMode && inRace()) setInput('u', driving && !input.d);
     A.engine(me ? me.v : 0, driving, me && (me.d >= 1 || (me.f & F.SPIN)) ? 1 : 0, input.u ? 1 : input.d ? -1 : 0);
 
     if (now < race.hudAt) return;
@@ -1088,9 +1086,9 @@
 
   // ---- touch controls ---------------------------------------------------------
   // Phones and tablets get on-screen controls that drive the same `input`
-  // switches as the keyboard. The car accelerates by itself there (the main
-  // loop holds the gas unless Brake is down), which leaves the right thumb
-  // free for Drift, Brake and the powerup. ?touch=1 forces it on for testing.
+  // switches as the keyboard: a joystick for the left thumb (up = gas,
+  // down = brake, left/right = steer, diagonals do both) and Drift, powerup
+  // and horn for the right. ?touch=1 forces it on for testing.
   const touchMode = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || /[?&]touch=1\b/.test(location.search);
   function setInput(key, on) {
     if (input[key] === on) return;
@@ -1100,26 +1098,39 @@
   if (touchMode) {
     document.documentElement.classList.add('touch');
     const grab = (el, e) => { e.preventDefault(); A.unlock(); try { el.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } };
-    // hold buttons
-    for (const [id, key] of [['t-drift', 'dr'], ['t-brake', 'd']]) {
-      const el = $(id);
-      const set = (on) => { el.classList.toggle('on', on); if (inRace() || !on) setInput(key, on); };
-      el.addEventListener('pointerdown', (e) => { grab(el, e); set(true); });
-      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => set(false));
-    }
-    // steering pad: one surface, so a thumb can slide from left to right
-    const pad = $('t-steer');
-    const steer = (dir) => {
-      pad.children[0].classList.toggle('on', dir < 0);
-      pad.children[1].classList.toggle('on', dir > 0);
-      if (!inRace() && dir) return;
-      setInput('l', dir < 0); setInput('r', dir > 0);
+    // hold button
+    const drift = $('t-drift');
+    const setDrift = (on) => { drift.classList.toggle('on', on); if (inRace() || !on) setInput('dr', on); };
+    drift.addEventListener('pointerdown', (e) => { grab(drift, e); setDrift(true); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) drift.addEventListener(ev, () => setDrift(false));
+    // joystick: the knob follows the thumb, clamped to the ring. Each
+    // direction switches on past a threshold of the ring's radius; gas
+    // needs only a light push forward, brake a firmer pull back.
+    const stick = $('t-stick'), knob = $('t-knob');
+    const arrows = { u: stick.querySelector('.t-up'), d: stick.querySelector('.t-down'), l: stick.querySelector('.t-left'), r: stick.querySelector('.t-right') };
+    const STEER_AT = 0.3, GAS_AT = 0.25, BRAKE_AT = 0.5;
+    let stickId = null;
+    const applyStick = (x, y) => {   // x, y in -1..1 (y down)
+      knob.style.transform = `translate(${x * 40}px, ${y * 40}px)`;
+      const want = { u: y < -GAS_AT, d: y > BRAKE_AT, l: x < -STEER_AT, r: x > STEER_AT };
+      for (const k of ['u', 'd', 'l', 'r']) {
+        arrows[k].classList.toggle('on', want[k]);
+        if (inRace() || !want[k]) setInput(k, want[k]);
+      }
     };
-    const side = (e) => { const r = pad.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
-    let steering = false;
-    pad.addEventListener('pointerdown', (e) => { grab(pad, e); steering = true; steer(side(e)); });
-    pad.addEventListener('pointermove', (e) => { if (steering) steer(side(e)); });
-    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(ev, () => { steering = false; steer(0); });
+    const moveStick = (e) => {
+      const r = stick.getBoundingClientRect();
+      const rad = r.width / 2;
+      let x = (e.clientX - (r.left + rad)) / rad, y = (e.clientY - (r.top + rad)) / rad;
+      const m = Math.hypot(x, y);
+      if (m > 1) { x /= m; y /= m; }
+      applyStick(x, y);
+    };
+    stick.addEventListener('pointerdown', (e) => { grab(stick, e); stickId = e.pointerId; stick.classList.add('active'); moveStick(e); });
+    stick.addEventListener('pointermove', (e) => { if (e.pointerId === stickId) moveStick(e); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      stick.addEventListener(ev, (e) => { if (e.pointerId !== stickId) return; stickId = null; stick.classList.remove('active'); applyStick(0, 0); });
+    }
     // tap buttons
     const tap = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); A.unlock(); if (inRace()) fn(); });
     tap('t-item', () => socket.emit('useItem'));

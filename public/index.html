@@ -232,11 +232,13 @@
           <div id="hud-status"></div>
           <!-- on-screen controls, shown on touch devices only -->
           <div id="touch">
-            <div id="t-steer" role="group" aria-label="Steer"><span class="t-l">&#9664;</span><span class="t-r">&#9654;</span></div>
+            <div id="t-stick" role="group" aria-label="Joystick: up to accelerate, down to brake, left and right to steer">
+              <span class="t-arrow t-up">&#9650;</span><span class="t-arrow t-down">&#9660;</span><span class="t-arrow t-left">&#9664;</span><span class="t-arrow t-right">&#9654;</span>
+              <span id="t-knob"></span>
+            </div>
             <button id="t-reset" class="t-btn t-small" type="button" aria-label="Reset car">&#8634;</button>
             <button id="t-horn" class="t-btn t-small" type="button" aria-label="Horn">&#128227;</button>
             <button id="t-item" class="t-btn" type="button" aria-label="Use powerup">&#9889;</button>
-            <button id="t-brake" class="t-btn" type="button">Brake</button>
             <button id="t-drift" class="t-btn" type="button">Drift</button>
           </div>
         </div>
