@@ -77,7 +77,7 @@ const tmp = (name) => path.join(dir, name);
 
   const a = profiles.mint();
   check('a minted token verifies to its id', profiles.verify(a.token) === a.id);
-  check('a new profile has no name', profiles.get(a.id).name === null);
+  check('nothing is stored for a profile until it claims a name', profiles.get(a.id) === null && Object.keys(store.data.profiles).length === 0);
   const [id, sig] = [a.token.slice(0, a.token.lastIndexOf('.')), a.token.slice(a.token.lastIndexOf('.') + 1)];
   const flipped = (sig[0] === 'a' ? 'b' : 'a') + sig.slice(1);
   check('a tampered signature is rejected', profiles.verify(`${id}.${flipped}`) === null);
@@ -112,6 +112,55 @@ const tmp = (name) => path.join(dir, name);
 
   check('parseCookies reads a normal header', parseCookies('a=1; rtr_pid=abc.def; b=2').rtr_pid === 'abc.def');
   check('parseCookies survives junk', typeof parseCookies('%E0%A4%A; =x; novalue') === 'object' && typeof parseCookies(undefined) === 'object');
+}
+
+// ---- profiles: nothing grows without bound ----------------------------------
+{
+  const DAY = 24 * 60 * 60 * 1000;
+  const store = createStore(tmp('bounded.json'));
+  const champions = new Set();
+  const profiles = createProfiles(store, { maxProfiles: 5, expireDays: 30, keep: (pid) => champions.has(pid) });
+  const count = () => Object.keys(store.data.profiles).length;
+
+  for (let i = 0; i < 500; i++) profiles.mint();
+  check('500 visits store nothing', count() === 0);
+
+  const ids = [];
+  for (let i = 0; i < 5; i++) { const m = profiles.mint(); ids.push(m.id); profiles.claim(m.id, `Driver ${i}`); store.data.profiles[m.id].seenAt = 1000 + i; }
+  champions.add(ids[0]);                       // the oldest, but it holds records
+  const sixth = profiles.mint();
+  check('at the cap a newcomer still gets a name', profiles.claim(sixth.id, 'Newcomer').ok === true && count() === 5);
+  check('…the driver with records is kept', profiles.get(ids[0]) !== null);
+  check('…and the least recently seen of the rest made room', profiles.get(ids[1]) === null && profiles.get(ids[2]) !== null);
+  check('the freed name can be claimed again', profiles.claim(profiles.mint().id, 'Driver 1').ok === true);
+
+  for (const pid of Object.keys(store.data.profiles)) champions.add(pid);
+  check('with nobody removable, a new name is refused, not forced', profiles.claim(profiles.mint().id, 'Overflow').code === 503 && count() === 5);
+  champions.clear(); champions.add(ids[0]);
+
+  const now = Date.now();
+  store.data.profiles.legacy = { name: null, nameLower: null, createdAt: now };       // pre-change leftover
+  store.data.profiles[ids[3]].seenAt = now - 31 * DAY;                                // idle, no records
+  store.data.profiles[ids[0]].seenAt = now - 400 * DAY;                               // idle, but a champion
+  store.data.profiles[ids[4]].seenAt = now - 5 * DAY;
+  const old = profiles.mint();                                                         // from before seenAt existed
+  store.data.profiles[old.id] = { name: 'Old Timer', nameLower: 'old timer', createdAt: now - 900 * DAY };
+  const dropped = profiles.prune(now);
+  check('a driver from before last-seen tracking keeps their name', profiles.get(old.id) !== null && store.data.profiles[old.id].seenAt === now);
+  check('prune drops nameless leftovers and long-idle drivers', dropped === 2 && profiles.get('legacy') === null && profiles.get(ids[3]) === null);
+  check('prune keeps recent drivers and anyone with records', profiles.get(ids[4]) !== null && profiles.get(ids[0]) !== null);
+
+  const before = store.data.profiles[ids[4]].seenAt;
+  profiles.touch(ids[4], before + 1000);
+  check('a visit the same day writes nothing', store.data.profiles[ids[4]].seenAt === before);
+  profiles.touch(ids[4], before + 2 * DAY);
+  check('a visit days later is noted', store.data.profiles[ids[4]].seenAt === before + 2 * DAY);
+  check('a made-up id cannot become a profile', profiles.claim('constructor', 'Sneaky').ok === false && profiles.claim('../../etc', 'Sneaky').ok === false);
+
+  const rec = new Records(tmp('has.json'));
+  rec.data.drivers.d1 = { name: 'A', races: 1, wins: 0, podiums: 0, points: 0 };
+  rec.data.tracks[0] = { lap: { pid: 'd2', name: 'B', time: 9000 }, race3: { pid: 'd3', name: 'C', time: 30000 } };
+  check('records.has() finds stats, lap and race records', rec.has('d1') && rec.has('d2') && rec.has('d3') && !rec.has('d4') && !rec.has('__proto__'));
 }
 
 // ---- hall of fame: farming guards ------------------------------------------

@@ -30,7 +30,9 @@ const BOT_NAMES = [
 
 const records = new Records(process.env.RECORDS_FILE || path.join(__dirname, 'data', 'records.json'));
 const store = createStore();
-const profiles = createProfiles(store, { reserved: BOT_NAMES });
+// A profile with a place in the hall of fame, or sitting in a room right now,
+// is never dropped to make space (isSeated is defined with the rooms, below).
+const profiles = createProfiles(store, { reserved: BOT_NAMES, keep: (pid) => records.has(pid) || isSeated(pid) });
 // '' = the profile exists but holds no name; null = no such profile (see Records.summary)
 const nameOfPid = (pid) => { const p = profiles.get(pid); return p ? (p.name || '') : null; };
 
@@ -48,10 +50,10 @@ const limLobby = createLimiter({ capacity: 20, refillPerSec: 5 });
 // address — tight per-IP limits would punish the normal case. These are DoS
 // backstops, not the integrity mechanism.
 const limName = createLimiter({ capacity: 30, refillPerSec: 0.5 }); // 30/min
-// Minting is the only unauthenticated path that WRITES: a request with no valid
-// cookie creates a profile and rewrites the whole store synchronously. Left open
-// it is an amplification vector. Only applied when a request actually mints, so
-// a returning player presenting a valid cookie is never throttled.
+// Minting writes nothing (a profile is stored only once it claims a name), so
+// this just keeps cookie-less requests from being a free signing service. Only
+// applied when a request actually mints, so a returning player presenting a
+// valid cookie is never throttled.
 const limMint = createLimiter({ capacity: 30, refillPerSec: 0.5 }); // 30/min
 const socketsPerIp = new Map();
 
@@ -108,12 +110,15 @@ app.use(express.json({ limit: '4kb' }));
 
 app.get('/api/records', (req, res) => res.json(records.summary(nameOfPid)));
 
-// Who am I? Mints a profile (and its signed cookie) on first visit.
+// Who am I? Hands out a signed cookie on first visit. A cookie we signed is
+// honoured whether or not anything is stored for it yet: no name, no record.
 app.get('/api/profile/me', (req, res) => {
   const token = parseCookies(req.headers.cookie)[profiles.COOKIE];
   const id = profiles.verify(token);
-  if (id && profiles.get(id)) {
-    return res.json({ id, name: profiles.get(id).name });
+  if (id) {
+    profiles.touch(id);
+    const p = profiles.get(id);
+    return res.json({ id, name: p ? p.name : null });
   }
   // Only a minting request is throttled — the read path above already returned.
   if (!limMint.allow(ipOf(req))) {
@@ -137,7 +142,7 @@ app.post('/api/profile/name', (req, res) => {
   }
   const token = parseCookies(req.headers.cookie)[profiles.COOKIE];
   const id = profiles.verify(token);
-  if (!id || !profiles.get(id)) {
+  if (!id) {
     return res.status(400).json({ ok: false, error: 'No profile — reload the page' });
   }
   // A seat carries the name it was taken with; renaming underneath it would
@@ -201,8 +206,7 @@ io.use((socket, next) => {
 function requireProfile(socket, reply) {
   if (socket.data.authErr) { reply({ ok: false, error: socket.data.authErr }); return null; }
   const p = profiles.get(socket.data.pid);
-  if (!p) { reply({ ok: false, error: 'Invalid profile' }); return null; }
-  if (!p.name) { reply({ ok: false, error: 'Claim a name first' }); return null; }
+  if (!p || !p.name) { reply({ ok: false, error: 'Claim a name first' }); return null; }
   return p;
 }
 
@@ -570,6 +574,13 @@ io.on('connection', (socket) => {
     removePlayer(socket);
   });
 });
+
+// Housekeeping, once everything it consults (rooms, records) exists.
+{
+  const dropped = profiles.prune();
+  if (dropped) console.log(`[profiles] dropped ${dropped} unnamed or long-idle profiles`);
+  setInterval(() => profiles.prune(), 24 * 60 * 60 * 1000).unref();
+}
 
 server.listen(PORT, () => {
   console.log(`Rev-Trac Racer running at http://localhost:${PORT}`);

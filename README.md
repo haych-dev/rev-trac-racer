@@ -168,6 +168,13 @@ sockets per IP, 200 rooms, 16 KB per socket message and 4 KB per JSON body.
 | `RTR_TRUST_PROXY=1` | take the client address from `X-Forwarded-For`. Only behind a proxy that overwrites that header; otherwise a client can dodge every per-IP limit by inventing addresses |
 | `RTR_COOKIE_SECURE=1` | mark the profile cookie `Secure`. Only when served over HTTPS; on plain HTTP it would never be sent back |
 | `RTR_SECRET` | override the cookie-signing secret (normally generated once and kept in the store) |
+| `RTR_ALLOWED_ORIGINS` | extra origins (comma-separated) allowed to open a game connection. By default only the page this server served may |
+| `RTR_MAX_PROFILES` | most named profiles kept (default 2000). Past it, the least recently seen one without records makes room |
+| `RTR_PROFILE_EXPIRE_DAYS` | a named profile with no records, not seen for this long, is dropped (default 180) |
+
+A profile is written to disk only when it claims a name: a first visit just
+hands out a signed cookie. Drivers with a place in the hall of fame are never
+dropped.
 
 ## Tracks
 
