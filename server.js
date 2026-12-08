@@ -78,6 +78,31 @@ function ipOf(req) {
 // HTTP
 // ---------------------------------------------------------------------------
 const app = express();
+app.disable('x-powered-by');
+// The page loads nothing from anywhere else, so the policy can say so. Inline
+// styles stay allowed: the HUD writes colours as style attributes. If a
+// script-injection bug ever appeared, this is what would stop it running.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "connect-src 'self' ws: wss:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+app.use((req, res, next) => {
+  res.setHeader('Content-Security-Policy', CSP);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json({ limit: '4kb' }));
 
@@ -106,6 +131,7 @@ app.get('/api/profile/me', (req, res) => {
 });
 
 app.post('/api/profile/name', (req, res) => {
+  if (!originAllowed(req)) return res.status(403).json({ ok: false, error: 'Cross-site request refused' });
   if (!limName.allow(ipOf(req))) {
     return res.status(429).json({ ok: false, error: 'Too many name changes — wait a moment' });
   }
@@ -132,7 +158,25 @@ app.use((err, req, res, next) => {
 
 const server = http.createServer(app);
 // Every message this game sends is tiny; refuse anything large before parsing it.
-const io = new Server(server, { maxHttpBufferSize: 16 * 1024 });
+//
+// A browser always sends Origin on a WebSocket or cross-site request, and a
+// page cannot fake it. The identity cookie is SameSite=Lax, which stops other
+// SITES riding it, but not other pages on the same site (another app on this
+// host, on a different port). So a connection must come from the page this
+// server itself served: Origin's host has to be the Host being asked. No
+// Origin at all means a non-browser client (the tests, curl), which holds no
+// one else's cookie. RTR_ALLOWED_ORIGINS adds exceptions, comma-separated.
+const EXTRA_ORIGINS = new Set(String(process.env.RTR_ALLOWED_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean));
+function originAllowed(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  if (EXTRA_ORIGINS.has(origin)) return true;
+  try { return new URL(origin).host === req.headers.host; } catch { return false; }
+}
+const io = new Server(server, {
+  maxHttpBufferSize: 16 * 1024,
+  allowRequest: (req, cb) => cb(null, originAllowed(req)),
+});
 
 // Resolve identity once per connection. A nameless-but-valid profile is a
 // normal state, not an attack: the name is claimed over HTTP before joining.
